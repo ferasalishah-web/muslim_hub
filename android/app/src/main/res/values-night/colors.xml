@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Adaptive Dark-Mode Sanctuary Tokens (Celestial Obsidian & Emerald Sage) -->
+    <color name="notif_emerald">#34D399</color>
+    <color name="notif_emerald_chip_bg">#1B34D399</color>
+    <color name="notif_emerald_track">#22352E</color>
+    <color name="notif_chip_border">#2C34D399</color>
+    <color name="notif_gold">#E2C98C</color>
+    <color name="notif_amber">#FBBF24</color>
+    <color name="notif_amber_bg">#22FBBF24</color>
+    <color name="notif_amber_border">#3CFBBF24</color>
+    <color name="notif_text_primary">#F4F7F5</color>
+    <color name="notif_text_secondary">#A6BBB3</color>
+    <color name="notif_text_muted">#667F76</color>
+    <color name="notif_cell_inactive_bg">#00000000</color>
+    <color name="notif_hairline">#1AFFFFFF</color>
+
+    <!-- Living Home Widget Dark Surface -->
+    <color name="widget_bg_top">#FF0E1A16</color>
+    <color name="widget_bg_bottom">#FF070E0C</color>
+    <color name="widget_stroke">#1EFFFFFF</color>
+</resources>

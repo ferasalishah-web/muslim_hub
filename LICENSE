@@ -1,17 +1,33 @@
-MIT License
+Muslim Hub — Free Forever & Strictly Non-Commercial Open Source License
+============================================================================
 
-Copyright (c) 2026 Feras Ali Shah
+Copyright (c) 2026 SmartAI Labs (Feras Ali Shah)
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+1. 100% Free of Cost Forever
+This software ("Software"), including its source code, UI/UX assets, documentation,
+and compiled binaries, is dedicated freely for the benefit of humanity and the Ummah.
+Anyone may download, install, use, study, fork, modify, localize, and redistribute
+the Software or derivative works completely FREE OF COST.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+2. Strict Prohibition on Monetization & Commercial Exploitation
+Under NO circumstances may this Software, any fork, or any modified or compiled
+version derived from it EVER be monetized. Specifically, you MUST NOT:
+  - Sell, rent, lease, sublicense for payment, or distribute the Software for
+    any monetary fee, donation requirement, or commercial consideration.
+  - Add advertisements, ad SDKs, sponsored placements, interstitials, or banners.
+  - Lock any feature, screen, content, or functionality behind subscriptions,
+    in-app purchases (IAP), paywalls, Freemium tiers, or license keys.
+  - Bundle tracking SDKs, telemetry brokers, or user-data monetization tools.
 
+Every copy, fork, customization, or public distribution MUST remain 100% free
+of cost, ad-free, paywall-free, and telemetry-free forever.
+
+3. Attribution & License Preservation
+All copies, redistributions, or substantial portions of the Software MUST preserve
+this exact copyright notice, the non-commercial zero-monetization restriction above,
+and this LICENSE file without alteration to Sections 1, 2, or 3.
+
+4. Disclaimer of Warranty
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE

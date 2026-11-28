@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#FFFFFF</color>
+
+    <!-- Adaptive Light-Mode Sanctuary Tokens (Alabaster & Deep Palm) -->
+    <color name="notif_emerald">#055C43</color>
+    <color name="notif_emerald_chip_bg">#16055C43</color>
+    <color name="notif_emerald_track">#D2E3DD</color>
+    <color name="notif_chip_border">#24055C43</color>
+    <color name="notif_gold">#9A6B14</color>
+    <color name="notif_amber">#B45309</color>
+    <color name="notif_amber_bg">#1CF59E0B</color>
+    <color name="notif_amber_border">#38B45309</color>
+    <color name="notif_text_primary">#0B1F19</color>
+    <color name="notif_text_secondary">#486058</color>
+    <color name="notif_text_muted">#7E948D</color>
+    <color name="notif_cell_inactive_bg">#00000000</color>
+    <color name="notif_hairline">#18055C43</color>
+
+    <!-- Living Home Widget Light Surface -->
+    <color name="widget_bg_top">#FFFAFDFB</color>
+    <color name="widget_bg_bottom">#FFEEF5F1</color>
+    <color name="widget_stroke">#22055C43</color>
+</resources>
