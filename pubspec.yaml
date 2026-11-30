@@ -1,7 +1,7 @@
 name: muslim_hub
 description: Muslim Hub - Your Daily Islamic Companion
 publish_to: "none"
-version: 1.1.0+2
+version: 2.0.0+20
 
 environment:
   sdk: ">=3.10.0 <4.0.0"

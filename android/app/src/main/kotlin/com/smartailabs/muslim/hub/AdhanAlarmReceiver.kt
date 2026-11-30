@@ -1,6 +1,5 @@
 package com.smartailabs.muslim.hub
 
-import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -17,47 +16,45 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import java.util.concurrent.Executors
 
+/**
+ * Private (`exported="false"`) receiver for internal Adhan triggers, rollover boundaries,
+ * progress ticks, and notification action buttons. System boot/update broadcasts are
+ * handled separately by [AdhanSystemBootReceiver].
+ */
 class AdhanAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val appContext = context.applicationContext ?: context
         when (intent.action) {
-            Intent.ACTION_LOCKED_BOOT_COMPLETED,
-            Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_MY_PACKAGE_REPLACED,
-            Intent.ACTION_TIME_CHANGED,
-            Intent.ACTION_TIMEZONE_CHANGED,
-            ACTION_QUICKBOOT_POWERON,
-            ACTION_HTC_QUICKBOOT_POWERON,
-            AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
-            -> {
-                AdhanWakeLockHolder.acquire(appContext, 15_000L)
-                val pendingResult = goAsync()
-                BG_EXECUTOR.execute {
-                    try {
-                        AdhanAlarmScheduler.rescheduleStoredAlarms(appContext)
-                        if (intent.action != Intent.ACTION_LOCKED_BOOT_COMPLETED) {
-                            PrayerCountdownNotifier.update(appContext, triggerProgressReschedule = true)
-                        }
-                    } finally {
-                        AdhanWakeLockHolder.release()
-                        pendingResult.finish()
-                    }
-                }
-                return
-            }
-
             ACTION_ROLLOVER_COUNTDOWN,
             ACTION_REFRESH_PROGRESS,
             -> {
+                val targetBoundary = intent.getLongExtra(EXTRA_TRIGGER_AT, 0L)
+                val work = Runnable {
+                    val now = NativeClock.now()
+                    if (intent.action == ACTION_ROLLOVER_COUNTDOWN) {
+                        val effectiveNow = if (targetBoundary > 0L) {
+                            maxOf(now, targetBoundary + 1_500L)
+                        } else {
+                            now
+                        }
+                        AdhanAlarmScheduler.syncEngine(appContext, effectiveNow)
+                    } else {
+                        PrayerCountdownNotifier.update(
+                            appContext,
+                            triggerProgressReschedule = true,
+                            nowMillis = now,
+                        )
+                    }
+                }
+                if (inlineExecutionForTest) {
+                    work.run()
+                    return
+                }
                 AdhanWakeLockHolder.acquire(appContext, 10_000L)
                 val pendingResult = goAsync()
                 BG_EXECUTOR.execute {
                     try {
-                        if (intent.action == ACTION_ROLLOVER_COUNTDOWN) {
-                            AdhanAlarmScheduler.syncEngine(appContext)
-                        } else {
-                            PrayerCountdownNotifier.update(appContext, triggerProgressReschedule = true)
-                        }
+                        work.run()
                     } finally {
                         AdhanWakeLockHolder.release()
                         pendingResult.finish()
@@ -69,19 +66,28 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
             ACTION_TOGGLE_MUTE_NEXT -> {
                 val key = intent.getStringExtra(EXTRA_PRAYER_KEY) ?: ""
                 val triggerAt = intent.getLongExtra(EXTRA_TRIGGER_AT, 0L)
+                val work = Runnable {
+                    val current = NativePrayerConfigStore.load(appContext)
+                    if (current != null && key.isNotEmpty() && triggerAt > 0L) {
+                        if (current.isPrayerMutedOnce(key, triggerAt)) {
+                            NativePrayerConfigStore.clearMuteOverride(appContext)
+                        } else {
+                            NativePrayerConfigStore.updateMuteOverride(appContext, key, triggerAt)
+                        }
+                        AdhanAlarmScheduler.syncEngine(appContext)
+                    }
+                }
+                if (inlineExecutionForTest) {
+                    work.run()
+                    return
+                }
+                AdhanWakeLockHolder.acquire(appContext, 10_000L)
                 val pendingResult = goAsync()
                 BG_EXECUTOR.execute {
                     try {
-                        val current = NativePrayerConfigStore.load(appContext)
-                        if (current != null && key.isNotEmpty() && triggerAt > 0L) {
-                            if (current.isPrayerMutedOnce(key, triggerAt)) {
-                                NativePrayerConfigStore.clearMuteOverride(appContext)
-                            } else {
-                                NativePrayerConfigStore.updateMuteOverride(appContext, key, triggerAt)
-                            }
-                            AdhanAlarmScheduler.syncEngine(appContext)
-                        }
+                        work.run()
                     } finally {
+                        AdhanWakeLockHolder.release()
                         pendingResult.finish()
                     }
                 }
@@ -112,15 +118,26 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
                     NativePrayerConfigStore.clearMuteOverride(appContext)
                 }
 
-                // Chain next 48h alarms + roll countdown notification forward offline immediately
-                val pendingResult = goAsync()
-                BG_EXECUTOR.execute {
-                    try {
-                        if (id != 9999) {
-                            AdhanAlarmScheduler.syncEngine(appContext)
+                // Chain next 48h alarms + roll countdown notification forward past this prayer boundary
+                val effectiveNow = if (triggerAt > 0L) {
+                    maxOf(NativeClock.now(), triggerAt + 1_500L)
+                } else {
+                    NativeClock.now()
+                }
+                if (inlineExecutionForTest) {
+                    if (id != 9999) {
+                        AdhanAlarmScheduler.syncEngine(appContext, effectiveNow)
+                    }
+                } else {
+                    val pendingResult = goAsync()
+                    BG_EXECUTOR.execute {
+                        try {
+                            if (id != 9999) {
+                                AdhanAlarmScheduler.syncEngine(appContext, effectiveNow)
+                            }
+                        } finally {
+                            pendingResult.finish()
                         }
-                    } finally {
-                        pendingResult.finish()
                     }
                 }
 
@@ -128,7 +145,7 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
                 // - Up to 15 min delay (e.g. minor OEM Doze): still play full Adhan.
                 // - 15..45 min delay: post a prayer banner without blasting full late audio.
                 // - Over 45 min delay (e.g. phone turned off for hours): drop cleanly.
-                val lagMs = System.currentTimeMillis() - triggerAt
+                val lagMs = NativeClock.now() - triggerAt
                 if (triggerAt <= 0L || lagMs > MAX_BANNER_WINDOW_MS) {
                     AdhanWakeLockHolder.release()
                     return
@@ -348,9 +365,6 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
         const val ACTION_REFRESH_PROGRESS = "com.smartailabs.muslim.hub.ACTION_REFRESH_PROGRESS"
         const val ACTION_TOGGLE_MUTE_NEXT = "com.smartailabs.muslim.hub.ACTION_TOGGLE_MUTE_NEXT"
 
-        private const val ACTION_QUICKBOOT_POWERON = "android.intent.action.QUICKBOOT_POWERON"
-        private const val ACTION_HTC_QUICKBOOT_POWERON = "com.htc.intent.action.QUICKBOOT_POWERON"
-
         const val EXTRA_ID = "id"
         const val EXTRA_TRIGGER_AT = "triggerAtMillis"
         const val EXTRA_TITLE = "title"
@@ -360,6 +374,9 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
         const val EXTRA_PRAYER_KEY = "prayerKey"
 
         private val BG_EXECUTOR = Executors.newSingleThreadExecutor()
+
+        @Volatile
+        internal var inlineExecutionForTest: Boolean = false
 
         private const val FULL_ADHAN_WINDOW_MS = 15 * 60 * 1000L
         private const val MAX_BANNER_WINDOW_MS = 45 * 60 * 1000L

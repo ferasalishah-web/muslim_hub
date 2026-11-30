@@ -12,6 +12,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
@@ -89,9 +90,10 @@
         </receiver>
 
         <receiver
-            android:name=".AdhanAlarmReceiver"
+            android:name=".AdhanSystemBootReceiver"
             android:directBootAware="true"
-            android:exported="false">
+            android:enabled="true"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -104,10 +106,24 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".AdhanAlarmReceiver"
+            android:directBootAware="true"
+            android:exported="false" />
+
         <service
             android:name=".AdhanForegroundService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <service
+            android:name=".PrayerCountdownForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Persistent live prayer countdown notification and exact Adhan alarm reliability" />
+        </service>
 
         <receiver
             android:name=".PrayerHomeWidgetProvider"

@@ -39,6 +39,15 @@ final prayerNotificationManagerProvider = Provider<PrayerNotificationManager>((
 
 class PrayerNotificationManager with WidgetsBindingObserver {
   final Ref _ref;
+  @visibleForTesting
+  bool? overrideNativeAndroidForTest;
+
+  bool get _isAndroidRuntime =>
+      overrideNativeAndroidForTest ??
+      (!kIsWeb &&
+          Platform.isAndroid &&
+          !Platform.environment.containsKey('FLUTTER_TEST'));
+
   static const double _significantLocationChangeKm = 5.0; // 5km threshold
   static const String _legacyNotifCleanedKey =
       'prayer_times.native_adhan_migrated_v1';
@@ -168,9 +177,7 @@ class PrayerNotificationManager with WidgetsBindingObserver {
         .hasExactAlarmPermission();
     final appSettings = _ref.read(appSettingsNotifierProvider);
 
-    final isNativeAndroid = !kIsWeb &&
-        Platform.isAndroid &&
-        !Platform.environment.containsKey('FLUTTER_TEST');
+    final isNativeAndroid = _isAndroidRuntime;
     final signatureData = {
       'engine': isNativeAndroid ? 'native_adhan_v6' : 'fln_v1',
       'exactAlarm': canExact,
@@ -310,6 +317,16 @@ class PrayerNotificationManager with WidgetsBindingObserver {
     if (!force) {
       final shouldSchedule = await _shouldReschedule(location, settings);
       if (!shouldSchedule) {
+        if (_isAndroidRuntime) {
+          final healthy = await _ref
+              .read(nativeAdhanBridgeProvider)
+              .ensureHealthySchedule();
+          if (!healthy) {
+            _logNotif('[Notif] ⚠️ Native schedule missing — repairing offline config');
+            await _performScheduling(location, settings);
+            return;
+          }
+        }
         _logNotif(
           '[Notif] ⏭️ No changes detected — skipping notification scheduling',
         );
@@ -391,9 +408,7 @@ class PrayerNotificationManager with WidgetsBindingObserver {
     final hijriCorrection = appSettings.hijriCorrection;
     final notificationService = _ref.read(notificationServiceProvider);
     final nativeBridge = _ref.read(nativeAdhanBridgeProvider);
-    final useNativeAndroid = !kIsWeb &&
-        Platform.isAndroid &&
-        !Platform.environment.containsKey('FLUTTER_TEST');
+    final useNativeAndroid = _isAndroidRuntime;
 
     // Sync offline engine config on Android even when notifications permission is pending,
     // so countdown card & home widget metadata remain accurate.

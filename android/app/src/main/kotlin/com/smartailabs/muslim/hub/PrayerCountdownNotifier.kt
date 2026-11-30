@@ -33,8 +33,17 @@ object PrayerCountdownNotifier {
     private const val CHANNEL_DASHBOARD_ID = "prayer_ongoing_dashboard_v5"
     private const val CHANNEL_PROMOTED_ID = "prayer_ongoing_promoted_v5"
     private const val URGENT_THRESHOLD_MS = 15 * 60_000L
+    internal const val EXPIRY_GRACE_MS = 4_000L
 
-    fun update(context: Context, triggerProgressReschedule: Boolean = false) {
+    internal fun computeTimeoutAfterMs(remainingMs: Long): Long {
+        return (remainingMs.coerceAtLeast(0L) + EXPIRY_GRACE_MS).coerceAtLeast(2_000L)
+    }
+
+    fun update(
+        context: Context,
+        triggerProgressReschedule: Boolean = false,
+        nowMillis: Long = NativeClock.now(),
+    ) {
         val appContext = context.applicationContext ?: context
         val config = NativePrayerConfigStore.load(appContext)
         val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
@@ -44,7 +53,7 @@ object PrayerCountdownNotifier {
             return
         }
 
-        val now = System.currentTimeMillis()
+        val now = nowMillis
         // Auto-clear expired 1-prayer mute override once its prayer passes
         if (config.mutedUntilMillis > 0L && now > config.mutedUntilMillis + 15 * 60_000L) {
             NativePrayerConfigStore.clearMuteOverride(appContext)
@@ -96,6 +105,9 @@ object PrayerCountdownNotifier {
 
         if (!activeConfig.showOngoingNotification || manager == null) {
             cancel(appContext)
+            if (triggerProgressReschedule) {
+                AdhanAlarmScheduler.scheduleCountdownTicks(appContext, snapshot, nowMillis = now)
+            }
             return
         }
 
@@ -141,6 +153,7 @@ object PrayerCountdownNotifier {
                 manager = manager,
                 config = activeConfig,
                 snapshot = snapshot,
+                now = now,
                 nextName = nextName,
                 nextTimeStr = nextTimeStr,
                 prevName = prevName,
@@ -179,13 +192,112 @@ object PrayerCountdownNotifier {
             // POST_NOTIFICATIONS denied by user
         } catch (_: Exception) {}
 
+        PrayerCountdownForegroundService.sync(appContext, enabled = true)
+
         if (triggerProgressReschedule) {
-            AdhanAlarmScheduler.scheduleCountdownTicks(appContext, snapshot)
+            AdhanAlarmScheduler.scheduleCountdownTicks(appContext, snapshot, nowMillis = now)
+        }
+    }
+
+    fun buildCurrentNotification(context: Context, nowMillis: Long = NativeClock.now()): Notification? {
+        val appContext = context.applicationContext ?: context
+        val config = NativePrayerConfigStore.load(appContext) ?: return null
+        if (!config.hasLocation || !config.showOngoingNotification) return null
+        val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return null
+        val snapshot = OfflinePrayerCalculator.computeTimelineSnapshot(config, nowMillis) ?: return null
+
+        val isUrdu = config.language == "ur"
+        val nextName = OfflinePrayerFormatter.prayerName(snapshot.nextPrayerKey, config.language, snapshot.nextPrayerMillis)
+        val nextTimeStr = OfflinePrayerFormatter.formatTime(snapshot.nextPrayerMillis, config.is24Hour)
+        val prevName = OfflinePrayerFormatter.prayerName(snapshot.prevPrayerKey, config.language, snapshot.prevPrayerMillis)
+        val prevCompactStr = OfflinePrayerFormatter.formatCompactStripTime(snapshot.prevPrayerMillis, config.is24Hour)
+        val remainingMs = (snapshot.nextPrayerMillis - nowMillis).coerceAtLeast(0L)
+        val isUrgent = remainingMs <= URGENT_THRESHOLD_MS
+        val isMutedOnce = config.isPrayerMutedOnce(snapshot.nextPrayerKey, snapshot.nextPrayerMillis)
+        val locLabel = config.locationLabel().ifEmpty {
+            if (isUrdu) "مقامی وقت" else "Local Schedule"
+        }
+
+        val openAppIntent = (appContext.packageManager.getLaunchIntentForPackage(appContext.packageName)
+            ?: Intent(appContext, MainActivity::class.java)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            putExtra(AdhanAlertActivity.EXTRA_TARGET_ROUTE, "/prayer-times/solace")
+        }
+        val contentPendingIntent = PendingIntent.getActivity(
+            appContext,
+            NOTIFICATION_ID,
+            openAppIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val muteIntent = Intent(appContext, AdhanAlarmReceiver::class.java).apply {
+            action = AdhanAlarmReceiver.ACTION_TOGGLE_MUTE_NEXT
+            putExtra(AdhanAlarmReceiver.EXTRA_PRAYER_KEY, snapshot.nextPrayerKey)
+            putExtra(AdhanAlarmReceiver.EXTRA_TRIGGER_AT, snapshot.nextPrayerMillis)
+        }
+        val mutePendingIntent = PendingIntent.getBroadcast(
+            appContext,
+            NOTIFICATION_ID + 2,
+            muteIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val muteActionTitle = if (isMutedOnce) {
+            if (isUrdu) "اذان بحال کریں" else "Restore $nextName"
+        } else {
+            if (isUrdu) "اگلی اذان خاموش" else "Skip Next Adhan"
+        }
+
+        val canPromote = Build.VERSION.SDK_INT >= 36 &&
+            try {
+                manager.canPostPromotedNotifications()
+            } catch (_: Exception) {
+                false
+            }
+
+        return if (canPromote) {
+            buildPromotedLiveUpdate(
+                context = appContext,
+                manager = manager,
+                config = config,
+                snapshot = snapshot,
+                now = nowMillis,
+                nextName = nextName,
+                nextTimeStr = nextTimeStr,
+                prevName = prevName,
+                remainingMs = remainingMs,
+                isUrgent = isUrgent,
+                isMutedOnce = isMutedOnce,
+                locLabel = locLabel,
+                contentPendingIntent = contentPendingIntent,
+                muteActionTitle = muteActionTitle,
+                mutePendingIntent = mutePendingIntent,
+            )
+        } else {
+            buildCustomDashboardNotification(
+                context = appContext,
+                manager = manager,
+                config = config,
+                snapshot = snapshot,
+                now = nowMillis,
+                nextName = nextName,
+                nextTimeStr = nextTimeStr,
+                prevName = prevName,
+                prevCompactStr = prevCompactStr,
+                remainingMs = remainingMs,
+                isUrgent = isUrgent,
+                isMutedOnce = isMutedOnce,
+                locLabel = locLabel,
+                contentPendingIntent = contentPendingIntent,
+                muteActionTitle = muteActionTitle,
+                mutePendingIntent = mutePendingIntent,
+            )
         }
     }
 
     fun cancel(context: Context) {
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        val appContext = context.applicationContext ?: context
+        PrayerCountdownForegroundService.sync(appContext, enabled = false)
+        val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             ?: return
         try {
             manager.cancel(NOTIFICATION_ID)
@@ -197,6 +309,7 @@ object PrayerCountdownNotifier {
         manager: NotificationManager,
         config: NativePrayerConfig,
         snapshot: OfflinePrayerCalculator.PrayerTimelineSnapshot,
+        now: Long,
         nextName: String,
         nextTimeStr: String,
         prevName: String,
@@ -217,7 +330,7 @@ object PrayerCountdownNotifier {
 
         val hijriStr = OfflinePrayerFormatter.formatHijriShort(
             OfflinePrayerFormatter.hijriInfoFor(
-                System.currentTimeMillis(),
+                now,
                 config.hijriCorrectionDays,
             ),
             config.language,
@@ -266,6 +379,8 @@ object PrayerCountdownNotifier {
             "Since $prevName · $elapsedPercent%"
         }
 
+        val timeoutAfterMs = computeTimeoutAfterMs(remainingMs)
+
         return NotificationCompat.Builder(context, CHANNEL_PROMOTED_ID)
             .setSmallIcon(R.drawable.ic_stat_muslim_hub)
             .setColor(if (isUrgent) Color.parseColor("#D97706") else Color.parseColor("#055C43"))
@@ -278,10 +393,11 @@ object PrayerCountdownNotifier {
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setUsesChronometer(true)
-            .setChronometerCountDown(true)
+            .setUsesChronometer(remainingMs > 0L)
+            .setChronometerCountDown(remainingMs > 0L)
             .setWhen(snapshot.nextPrayerMillis)
             .setShowWhen(true)
+            .setTimeoutAfter(timeoutAfterMs)
             .setShortCriticalText(shortChip)
             .setRequestPromotedOngoing(true)
             .setStyle(progressStyle)
@@ -369,9 +485,13 @@ object PrayerCountdownNotifier {
             }
             setTextViewText(R.id.collapsed_subtitle, cSubtitle)
 
-            setChronometer(R.id.collapsed_chronometer, elapsedBase, "%s", true)
-            setChronometerCountDown(R.id.collapsed_chronometer, true)
-            setTextColor(R.id.collapsed_chronometer, timerColor)
+            bindCountdownChronometer(
+                views = this,
+                viewId = R.id.collapsed_chronometer,
+                remainingMs = remainingMs,
+                elapsedBase = elapsedBase,
+                timerColor = timerColor,
+            )
             setImageViewBitmap(R.id.collapsed_micro_art, microBitmap)
         }
 
@@ -407,10 +527,20 @@ object PrayerCountdownNotifier {
             }
             setTextViewText(R.id.expanded_window_info, windowText)
 
-            setChronometer(R.id.expanded_chronometer, elapsedBase, "%s", true)
-            setChronometerCountDown(R.id.expanded_chronometer, true)
-            setTextColor(R.id.expanded_chronometer, timerColor)
-            setTextViewText(R.id.expanded_timer_caption, if (isUrdu) "باقی" else "REMAINING")
+            bindCountdownChronometer(
+                views = this,
+                viewId = R.id.expanded_chronometer,
+                remainingMs = remainingMs,
+                elapsedBase = elapsedBase,
+                timerColor = timerColor,
+            )
+            setTextViewText(
+                R.id.expanded_timer_caption,
+                when {
+                    remainingMs <= 0L -> if (isUrdu) "ابھی" else "DUE NOW"
+                    else -> if (isUrdu) "باقی" else "REMAINING"
+                },
+            )
 
             setImageViewBitmap(R.id.expanded_horizon_art, horizonBitmap)
 
@@ -427,6 +557,8 @@ object PrayerCountdownNotifier {
         val fallbackTitle = "$nextName · $nextTimeStr"
         val fallbackBody = "$locLabel · $hijriStr"
 
+        val timeoutAfterMs = computeTimeoutAfterMs(remainingMs)
+
         return NotificationCompat.Builder(context, CHANNEL_DASHBOARD_ID)
             .setSmallIcon(R.drawable.ic_stat_muslim_hub)
             .setColor(Color.parseColor("#055C43"))
@@ -439,12 +571,31 @@ object PrayerCountdownNotifier {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setTimeoutAfter(timeoutAfterMs)
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(collapsed)
             .setCustomBigContentView(expanded)
             .setContentIntent(contentPendingIntent)
             .addAction(0, muteActionTitle, mutePendingIntent)
             .build()
+    }
+
+    internal fun bindCountdownChronometer(
+        views: RemoteViews,
+        viewId: Int,
+        remainingMs: Long,
+        elapsedBase: Long,
+        timerColor: Int,
+    ) {
+        if (remainingMs > 0L) {
+            views.setChronometer(viewId, elapsedBase, "%s", true)
+            views.setChronometerCountDown(viewId, true)
+        } else {
+            views.setChronometer(viewId, SystemClock.elapsedRealtime(), "%s", false)
+            views.setChronometerCountDown(viewId, false)
+            views.setTextViewText(viewId, "00:00")
+        }
+        views.setTextColor(viewId, timerColor)
     }
 
     internal fun bindFivePrayerStrip(

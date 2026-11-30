@@ -72,6 +72,7 @@ data class NativeAdhanAlarm(
 object AdhanAlarmScheduler {
     private const val PREFS_NAME = "muslim_hub_native_adhan_alarms"
     private const val KEY_ALARMS_JSON = "alarms_json"
+    private const val KEY_LAST_SYNCED_VERSION = "last_synced_version_code"
 
     private const val REQUEST_CODE_ROLLOVER = 8100
     private const val REQUEST_CODE_PROGRESS = 8101
@@ -82,7 +83,12 @@ object AdhanAlarmScheduler {
      * Can be executed safely from BroadcastReceivers, WorkManager, Direct Boot,
      * or MainActivity with zero Dart/Flutter dependency.
      */
-    fun syncEngine(context: Context): Boolean {
+    @Synchronized
+    fun syncEngine(
+        context: Context,
+        nowMillis: Long = NativeClock.now(),
+        appVersionCode: Int? = null,
+    ): Boolean {
         val appContext = context.applicationContext ?: context
         val config = NativePrayerConfigStore.load(appContext) ?: return false
         if (!config.hasLocation) {
@@ -91,11 +97,97 @@ object AdhanAlarmScheduler {
             return false
         }
 
-        val generated = generateRollingAlarms(config)
-        scheduleAlarms(appContext, generated)
+        val generated = generateRollingAlarms(config, nowMillis = nowMillis)
+        scheduleAlarms(appContext, generated, nowMillis = nowMillis)
         AdhanHealthWorker.ensureScheduled(appContext)
-        PrayerCountdownNotifier.update(appContext, triggerProgressReschedule = true)
+        PrayerCountdownNotifier.update(
+            appContext,
+            triggerProgressReschedule = true,
+            nowMillis = nowMillis,
+        )
+        if (appVersionCode != null) {
+            saveSyncedVersionCode(appContext, appVersionCode)
+        }
         return true
+    }
+
+    /**
+     * Checks whether OS updates, OEM task killers, or permission resets wiped live AlarmManager slots.
+     * Returns true if alarms were already healthy or successfully repaired offline.
+     */
+    @Synchronized
+    fun ensureHealthySchedule(
+        context: Context,
+        appVersionCode: Int,
+        nowMillis: Long = NativeClock.now(),
+    ): Boolean {
+        val appContext = context.applicationContext ?: context
+        val config = NativePrayerConfigStore.load(appContext) ?: return false
+        if (!config.hasLocation) return false
+
+        val anyEnabled = config.rules.values.any { it.enabled }
+        val prefs = safeStorageContext(appContext).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val versionChanged = prefs.getInt(KEY_LAST_SYNCED_VERSION, -1) != appVersionCode
+        val activeCount = getActiveFutureAlarmCount(appContext, nowMillis)
+        val hasRolloverSlot = hasLiveSystemSlot(
+            appContext,
+            REQUEST_CODE_ROLLOVER,
+            AdhanAlarmReceiver.ACTION_ROLLOVER_COUNTDOWN,
+        )
+
+        if (versionChanged || (anyEnabled && activeCount == 0) || !hasRolloverSlot) {
+            return syncEngine(appContext, nowMillis = nowMillis, appVersionCode = appVersionCode)
+        }
+
+        // Keep notification & home widget synced to the current minute without disturbing alarms
+        PrayerCountdownNotifier.update(
+            appContext,
+            triggerProgressReschedule = true,
+            nowMillis = nowMillis,
+        )
+        return true
+    }
+
+    /**
+     * Returns how many stored future alarms genuinely still have an OS PendingIntent registered.
+     * Detects silent OS wipes after Play Store updates, reboots, or force-stop freezes.
+     */
+    fun getActiveFutureAlarmCount(
+        context: Context,
+        nowMillis: Long = NativeClock.now(),
+    ): Int {
+        val appContext = context.applicationContext ?: context
+        val future = loadAlarms(appContext).filter { it.triggerAtMillis > nowMillis }
+        if (future.isEmpty()) return 0
+        val firstLive = hasLiveSystemSlot(
+            appContext,
+            future.first().id,
+            AdhanAlarmReceiver.ACTION_FIRE_ADHAN,
+        )
+        return if (firstLive) future.size else 0
+    }
+
+    private fun hasLiveSystemSlot(
+        context: Context,
+        requestCode: Int,
+        action: String,
+    ): Boolean {
+        val intent = Intent(context, AdhanAlarmReceiver::class.java).apply {
+            this.action = action
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+        ) != null
+    }
+
+    private fun saveSyncedVersionCode(context: Context, versionCode: Int) {
+        safeStorageContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_LAST_SYNCED_VERSION, versionCode)
+            .apply()
     }
 
     /**
@@ -105,7 +197,7 @@ object AdhanAlarmScheduler {
      */
     fun generateRollingAlarms(
         config: NativePrayerConfig,
-        nowMillis: Long = System.currentTimeMillis(),
+        nowMillis: Long = NativeClock.now(),
         timeZone: TimeZone = TimeZone.getDefault(),
     ): List<NativeAdhanAlarm> {
         if (!config.hasLocation) return emptyList()
@@ -267,11 +359,15 @@ object AdhanAlarmScheduler {
         return finalAlarms
     }
 
-    fun scheduleAlarms(context: Context, alarms: List<NativeAdhanAlarm>) {
+    @Synchronized
+    fun scheduleAlarms(
+        context: Context,
+        alarms: List<NativeAdhanAlarm>,
+        nowMillis: Long = NativeClock.now(),
+    ) {
         cancelPrayerSlotsOnly(context)
 
-        val now = System.currentTimeMillis()
-        val futureAlarms = alarms.filter { it.triggerAtMillis > now }
+        val futureAlarms = alarms.filter { it.triggerAtMillis > nowMillis }
         saveAlarms(context, futureAlarms)
 
         for (alarm in futureAlarms) {
@@ -286,14 +382,16 @@ object AdhanAlarmScheduler {
     fun scheduleCountdownTicks(
         context: Context,
         snapshot: OfflinePrayerCalculator.PrayerTimelineSnapshot,
+        nowMillis: Long = NativeClock.now(),
     ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-        val now = System.currentTimeMillis()
 
-        // 1. Exact boundary rollover so countdown & home widget flip at next prayer even when offline & killed
-        val rolloverTrigger = (snapshot.nextPrayerMillis + 1500L).coerceAtLeast(now + 2000L)
+        // 1. Exact boundary rollover past nextPrayerMillis so notification & home widget flip cleanly
+        // even under minor early clock wakeups or offline Doze.
+        val rolloverTrigger = (snapshot.nextPrayerMillis + 1500L).coerceAtLeast(nowMillis + 2000L)
         val rolloverIntent = Intent(context, AdhanAlarmReceiver::class.java).apply {
             action = AdhanAlarmReceiver.ACTION_ROLLOVER_COUNTDOWN
+            putExtra(AdhanAlarmReceiver.EXTRA_TRIGGER_AT, snapshot.nextPrayerMillis)
         }
         val rolloverPi = PendingIntent.getBroadcast(
             context,
@@ -324,10 +422,18 @@ object AdhanAlarmScheduler {
             }
         }
 
-        // 2. Non-wakeup RTC refresh for smooth ProgressBar movement when phone is awake (0 Doze wakeup drain!)
-        val remaining = (snapshot.nextPrayerMillis - now).coerceAtLeast(60_000L)
+        // Redundant OS JobScheduler safety net 8s past the prayer boundary if an OEM throttles receivers
+        val rolloverDelayMs = (snapshot.nextPrayerMillis - nowMillis + 8_000L).coerceAtLeast(4_000L)
+        AdhanHealthWorker.scheduleBoundaryFallback(
+            context = context,
+            delayMillis = rolloverDelayMs,
+            targetBoundaryMillis = snapshot.nextPrayerMillis,
+        )
+
+        // 2. Non-wakeup coalesced window refresh for ProgressBar & Horizon Arc while device is active
+        val remaining = (snapshot.nextPrayerMillis - nowMillis).coerceAtLeast(60_000L)
         val stepMs = if (remaining <= 15 * 60_000L) 2 * 60_000L else 10 * 60_000L
-        val nextTick = now + stepMs
+        val nextTick = nowMillis + stepMs
         if (nextTick < rolloverTrigger - 30_000L) {
             val tickIntent = Intent(context, AdhanAlarmReceiver::class.java).apply {
                 action = AdhanAlarmReceiver.ACTION_REFRESH_PROGRESS
@@ -339,16 +445,17 @@ object AdhanAlarmScheduler {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
             try {
-                alarmManager.set(AlarmManager.RTC, nextTick, tickPi)
+                alarmManager.setWindow(AlarmManager.RTC, nextTick, 120_000L, tickPi)
             } catch (_: Exception) {}
         }
     }
 
+    @Synchronized
     fun rescheduleStoredAlarms(context: Context) {
         if (syncEngine(context)) return
 
         // Legacy fallback if NativePrayerConfig wasn't synced yet
-        val now = System.currentTimeMillis()
+        val now = NativeClock.now()
         val stored = loadAlarms(context).filter { it.triggerAtMillis > now }
         saveAlarms(context, stored)
         for (alarm in stored) {

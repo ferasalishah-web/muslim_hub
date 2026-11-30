@@ -269,3 +269,18 @@ object NativePrayerConfigStore {
     }
 }
 
+/**
+ * Injectable wall-clock provider for deterministic multi-day / lifetime integration simulations
+ * while delegating zero-overhead directly to [System.currentTimeMillis] in production.
+ */
+internal object NativeClock {
+    @Volatile
+    var provider: () -> Long = { System.currentTimeMillis() }
+
+    fun now(): Long = provider()
+
+    fun reset() {
+        provider = { System.currentTimeMillis() }
+    }
+}
+

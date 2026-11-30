@@ -33,6 +33,7 @@ class _HomeHeroPrayerState extends ConsumerState<HomeHeroPrayer>
   bool _isPressed = false;
   bool _alertsEnabled = true;
   bool _exactAlarmOk = true;
+  bool _batteryOk = true;
   bool _nextMutedOnce = false;
 
   bool get _isTestBinding =>
@@ -71,6 +72,7 @@ class _HomeHeroPrayerState extends ConsumerState<HomeHeroPrayer>
     setState(() {
       _alertsEnabled = diag.notificationsEnabled;
       _exactAlarmOk = diag.exactAlarmsGranted;
+      _batteryOk = diag.batteryUnrestricted;
       _nextMutedOnce = diag.nextMutedOnce;
     });
   }
@@ -194,7 +196,7 @@ class _HomeHeroPrayerState extends ConsumerState<HomeHeroPrayer>
         nextNotifKey != null &&
         (prayerSettings.notificationSettings[nextNotifKey] ?? false) &&
         prayerSettings.getSound(nextNotifKey) != NotificationSound.silent;
-    final needsFix = !_alertsEnabled || !_exactAlarmOk;
+    final needsFix = !_alertsEnabled || !_exactAlarmOk || !_batteryOk;
     final adhanArmed = !needsFix && !_nextMutedOnce && prayerAlertOn;
 
     final primaryText =

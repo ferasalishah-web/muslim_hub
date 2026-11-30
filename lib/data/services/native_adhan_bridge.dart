@@ -121,6 +121,7 @@ class AdhanReliabilityDiagnostics {
     required this.sdkInt,
     required this.nextMutedOnce,
     required this.hasNativeOfflineConfig,
+    this.activeAlarmCount = 0,
   });
 
   final bool notificationsEnabled;
@@ -133,6 +134,7 @@ class AdhanReliabilityDiagnostics {
   final int sdkInt;
   final bool nextMutedOnce;
   final bool hasNativeOfflineConfig;
+  final int activeAlarmCount;
 
   int get passedCount =>
       (notificationsEnabled ? 1 : 0) +
@@ -155,6 +157,7 @@ class AdhanReliabilityDiagnostics {
       sdkInt: (map['sdkInt'] as num?)?.toInt() ?? 0,
       nextMutedOnce: map['nextMutedOnce'] == true,
       hasNativeOfflineConfig: map['hasNativeOfflineConfig'] == true,
+      activeAlarmCount: (map['activeAlarmCount'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -168,6 +171,17 @@ class NativeAdhanBridge {
       !kIsWeb &&
       Platform.isAndroid &&
       !Platform.environment.containsKey('FLUTTER_TEST');
+
+  Future<bool> ensureHealthySchedule() async {
+    if (!_isSupported) return false;
+    try {
+      final result = await _channel.invokeMethod<bool>('ensureHealthySchedule');
+      return result ?? false;
+    } catch (e) {
+      debugPrint('[NativeAdhanBridge] ensureHealthySchedule error: $e');
+      return false;
+    }
+  }
 
   Future<bool> syncNativeConfig(NativePrayerConfigPayload config) async {
     if (!_isSupported) return false;

@@ -64,6 +64,12 @@ android {
         resValues = true
     }
 
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled = true
@@ -119,8 +125,36 @@ dependencies {
     implementation 'androidx.core:core-ktx:1.18.0'
     implementation 'androidx.work:work-runtime:2.11.2'
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+    testImplementation 'androidx.test:core-ktx:1.6.1'
+    testImplementation 'androidx.work:work-testing:2.11.2'
 }
 
 tasks.withType(JavaCompile).configureEach {
     options.compilerArgs << "-Xlint:none" << "-nowarn"
+}
+
+afterEvaluate {
+    tasks.matching { it.name == "packageDebugUnitTestForUnitTest" }.configureEach {
+        dependsOn(tasks.matching { it.name == "copyFlutterAssetsDebug" })
+    }
+    tasks.matching { it.name == "packageReleaseUnitTestForUnitTest" }.configureEach {
+        dependsOn(tasks.matching { it.name == "copyFlutterAssetsRelease" })
+    }
+}
+
+tasks.matching { it.name == 'packageDebugUnitTestForUnitTest' }.configureEach {
+    dependsOn 'copyFlutterAssetsDebug'
+}
+
+tasks.matching { it.name == 'packageReleaseUnitTestForUnitTest' }.configureEach {
+    dependsOn 'copyFlutterAssetsRelease'
+}
+
+tasks.configureEach { task ->
+    if (task.name == 'packageDebugUnitTestForUnitTest') {
+        task.dependsOn('copyFlutterAssetsDebug')
+    } else if (task.name == 'packageReleaseUnitTestForUnitTest') {
+        task.dependsOn('copyFlutterAssetsRelease')
+    }
 }

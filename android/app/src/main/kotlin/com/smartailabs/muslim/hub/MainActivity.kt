@@ -18,10 +18,12 @@ import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.security.MessageDigest
+import java.util.concurrent.Executors
 
 class MainActivity : AudioServiceActivity() {
     private val BATTERY_CHANNEL = "com.smartailabs.muslim.hub/battery_optimization"
     private val ADHAN_CHANNEL = "com.smartailabs.muslim.hub/adhan_alarms"
+    private val adhanHealthExecutor = Executors.newSingleThreadExecutor()
 
     // SHA-256 fingerprint of the authentic Smart AI Labs release signing key
     private val OFFICIAL_RELEASE_SIGNATURE =
@@ -31,6 +33,21 @@ class MainActivity : AudioServiceActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         super.onCreate(savedInstanceState)
         enforceSecurityChecks()
+        triggerOfflineScheduleHealthCheck()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        triggerOfflineScheduleHealthCheck()
+    }
+
+    private fun triggerOfflineScheduleHealthCheck() {
+        val appContext = applicationContext ?: return
+        adhanHealthExecutor.execute {
+            try {
+                AdhanAlarmScheduler.ensureHealthySchedule(appContext, BuildConfig.VERSION_CODE)
+            } catch (_: Exception) {}
+        }
     }
 
     /**
@@ -215,6 +232,8 @@ class MainActivity : AudioServiceActivity() {
                             false
                         }
 
+                        val activeAlarmCount = AdhanAlarmScheduler.getActiveFutureAlarmCount(applicationContext)
+
                         result.success(
                             mapOf(
                                 "notificationsEnabled" to notifGranted,
@@ -227,10 +246,22 @@ class MainActivity : AudioServiceActivity() {
                                 "sdkInt" to Build.VERSION.SDK_INT,
                                 "nextMutedOnce" to nextMutedOnce,
                                 "hasNativeOfflineConfig" to (config?.hasLocation == true),
+                                "activeAlarmCount" to activeAlarmCount,
                             ),
                         )
                     } catch (e: Exception) {
                         result.error("DIAGNOSTICS_ERROR", e.localizedMessage, null)
+                    }
+                }
+                "ensureHealthySchedule" -> {
+                    try {
+                        val healthy = AdhanAlarmScheduler.ensureHealthySchedule(
+                            applicationContext,
+                            BuildConfig.VERSION_CODE,
+                        )
+                        result.success(healthy)
+                    } catch (e: Exception) {
+                        result.error("HEALTH_CHECK_ERROR", e.localizedMessage, null)
                     }
                 }
                 "requestExactAlarmPermission" -> {

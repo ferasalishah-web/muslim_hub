@@ -157,6 +157,7 @@ class PrayerHomeWidgetProvider : AppWidgetProvider() {
                         locLabel = locLabel,
                     )
                 }
+                AdhanAlarmScheduler.scheduleCountdownTicks(context, snapshot, nowMillis = now)
             } else {
                 for (appWidgetId in appWidgetIds) {
                     bindFallbackWidget(context, appWidgetManager, appWidgetId)
@@ -208,10 +209,20 @@ class PrayerHomeWidgetProvider : AppWidgetProvider() {
                 setTextColor(R.id.widget_prayer_time, accentColor)
 
                 setViewVisibility(R.id.widget_timer_col, View.VISIBLE)
-                setChronometer(R.id.widget_chronometer, elapsedBase, "%s", true)
-                setChronometerCountDown(R.id.widget_chronometer, true)
-                setTextColor(R.id.widget_chronometer, accentColor)
-                setTextViewText(R.id.widget_timer_caption, if (isUrdu) "باقی" else "REMAINING")
+                PrayerCountdownNotifier.bindCountdownChronometer(
+                    views = this,
+                    viewId = R.id.widget_chronometer,
+                    remainingMs = remainingMs,
+                    elapsedBase = elapsedBase,
+                    timerColor = accentColor,
+                )
+                setTextViewText(
+                    R.id.widget_timer_caption,
+                    when {
+                        remainingMs <= 0L -> if (isUrdu) "ابھی" else "DUE NOW"
+                        else -> if (isUrdu) "باقی" else "REMAINING"
+                    },
+                )
 
                 if (isCompact) {
                     setViewVisibility(R.id.widget_header_row, View.GONE)
