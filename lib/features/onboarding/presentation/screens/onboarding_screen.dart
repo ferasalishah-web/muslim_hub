@@ -9,17 +9,18 @@ import 'package:muslim_hub/data/providers/shared_prefs_provider.dart';
 import 'package:muslim_hub/data/services/country_city_service.dart';
 import 'package:muslim_hub/data/services/notification_service.dart';
 import 'package:muslim_hub/features/app_shell/presentation/screens/app_shell_screen.dart';
+import 'package:muslim_hub/features/onboarding/presentation/widgets/onboarding_adhan_reminders_step.dart';
+import 'package:muslim_hub/features/onboarding/presentation/widgets/onboarding_arrival_language_step.dart';
 import 'package:muslim_hub/features/onboarding/presentation/widgets/onboarding_bottom_bar.dart';
-import 'package:muslim_hub/features/onboarding/presentation/widgets/onboarding_location_step.dart';
-import 'package:muslim_hub/features/onboarding/presentation/widgets/onboarding_notification_step.dart';
-import 'package:muslim_hub/features/onboarding/presentation/widgets/onboarding_welcome_step.dart';
+import 'package:muslim_hub/features/onboarding/presentation/widgets/onboarding_horizon_location_step.dart';
+import 'package:muslim_hub/features/onboarding/presentation/widgets/onboarding_mushaf_showcase_step.dart';
 import 'package:muslim_hub/features/prayer_times/presentation/screens/location_picker_screen.dart';
 import 'package:muslim_hub/features/prayer_times/application/prayer_notification_manager.dart';
 import 'package:muslim_hub/features/prayer_times/application/user_location_notifier.dart';
 import 'package:muslim_hub/features/settings/presentation/widgets/settings_palette.dart';
 import 'package:muslim_hub/l10n/app_localization_ext.dart';
 
-enum OnboardingStep { welcome, location, notifications }
+enum OnboardingStep { welcome, features, location, notifications }
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -225,9 +226,27 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
 
+    final canvasBg = isDark ? const Color(0xFF090F0C) : const Color(0xFFFAF8F4);
+
     return Scaffold(
-      backgroundColor: palette.background,
-      body: SafeArea(
+      backgroundColor: canvasBg,
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: const Alignment(0, -0.75),
+            radius: 1.15,
+            colors: isDark
+                ? [
+                    const Color(0xFF064E3B).withValues(alpha: 0.30),
+                    const Color(0xFF090F0C),
+                  ]
+                : [
+                    const Color(0xFF047857).withValues(alpha: 0.08),
+                    const Color(0xFFFAF8F4),
+                  ],
+          ),
+        ),
+        child: SafeArea(
         child: Column(
           children: [
             _buildTopBar(context, palette, isDark, isUrdu),
@@ -251,6 +270,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ),
                     child: switch (_step) {
                       OnboardingStep.welcome => OnboardingWelcomeStep(
+                          palette: palette,
+                          isDark: isDark,
+                          isUrdu: isUrdu,
+                        ),
+                      OnboardingStep.features => OnboardingFeaturesStep(
                           palette: palette,
                           isDark: isDark,
                           isUrdu: isUrdu,
@@ -290,6 +314,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -328,8 +353,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   return AnimatedContainer(
                     duration: const Duration(milliseconds: 250),
                     curve: Curves.easeOutCubic,
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    width: active ? 28 : 12,
+                    margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                    width: active ? 20 : 9,
                     height: 3.5,
                     decoration: BoxDecoration(
                       color: active

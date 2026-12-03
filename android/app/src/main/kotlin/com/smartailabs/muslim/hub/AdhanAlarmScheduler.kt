@@ -386,8 +386,8 @@ object AdhanAlarmScheduler {
     ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
 
-        // 1. Exact boundary rollover past nextPrayerMillis so notification & home widget flip cleanly
-        // even under minor early clock wakeups or offline Doze.
+        // 1. Exact boundary rollover past nextPrayerMillis so it never collides with ACTION_FIRE_ADHAN
+        // at T=0, while ACTION_FIRE_ADHAN immediately rolls the countdown forward.
         val rolloverTrigger = (snapshot.nextPrayerMillis + 1500L).coerceAtLeast(nowMillis + 2000L)
         val rolloverIntent = Intent(context, AdhanAlarmReceiver::class.java).apply {
             action = AdhanAlarmReceiver.ACTION_ROLLOVER_COUNTDOWN

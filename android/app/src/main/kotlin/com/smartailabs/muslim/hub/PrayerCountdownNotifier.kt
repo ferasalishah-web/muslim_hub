@@ -393,8 +393,8 @@ object PrayerCountdownNotifier {
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setUsesChronometer(remainingMs > 0L)
-            .setChronometerCountDown(remainingMs > 0L)
+            .setUsesChronometer(remainingMs > 1_000L)
+            .setChronometerCountDown(remainingMs > 1_000L)
             .setWhen(snapshot.nextPrayerMillis)
             .setShowWhen(true)
             .setTimeoutAfter(timeoutAfterMs)
@@ -587,7 +587,7 @@ object PrayerCountdownNotifier {
         elapsedBase: Long,
         timerColor: Int,
     ) {
-        if (remainingMs > 0L) {
+        if (remainingMs > 1_000L) {
             views.setChronometer(viewId, elapsedBase, "%s", true)
             views.setChronometerCountDown(viewId, true)
         } else {

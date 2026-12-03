@@ -58,14 +58,16 @@ void main() async {
         androidNotificationChannelName: 'Audio playback',
         androidNotificationIcon: 'drawable/ic_stat_muslim_hub',
         notificationColor: const Color(0xFF055C43),
-        androidNotificationOngoing: true,
-      );
+        androidNotificationOngoing: false,
+        androidStopForegroundOnPause: true,
+      ).timeout(const Duration(seconds: 3));
     } catch (e) {
       debugPrint('JustAudioBackground init skipped or failed: $e');
     }
 
     try {
-      await BackgroundPrayerWorker.initialize();
+      await BackgroundPrayerWorker.initialize()
+          .timeout(const Duration(seconds: 3));
     } catch (e) {
       debugPrint('BackgroundPrayerWorker initialize skipped or failed: $e');
     }

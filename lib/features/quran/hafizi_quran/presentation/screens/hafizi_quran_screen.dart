@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
+import 'package:paper_curl/paper_curl.dart';
 import 'package:muslim_hub/core/components/center_loading_view.dart';
 import 'package:muslim_hub/core/components/hub_app_bar.dart';
 import 'package:muslim_hub/core/components/hub_bottom_sheet.dart';
@@ -85,6 +85,7 @@ class _HafiziQuranScreenState
 
   AudioPlayer? _flipPlayer;
   bool _flipSoundReady = false;
+  DateTime _lastFlipSoundAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   void initState() {
@@ -94,17 +95,24 @@ class _HafiziQuranScreenState
 
   Future<void> _initFlipSound() async {
     try {
-      final player = AudioPlayer();
+      final player = AudioPlayer(
+        handleInterruptions: false,
+        androidApplyAudioAttributes: false,
+      );
       await player.setAudioSource(
-        AudioSource.asset(
-          'assets/sounds/page-flip-02.wav',
-          tag: const MediaItem(
-            id: 'mushaf-page-flip',
-            title: 'Page Turn',
+        ClippingAudioSource(
+          start: const Duration(milliseconds: 120),
+          end: const Duration(milliseconds: 700),
+          child: AudioSource.asset(
+            'assets/sounds/creatorshome-turn-a-page-336933.mp3',
+            tag: const MediaItem(
+              id: 'mushaf-page-flip',
+              title: 'Page Turn',
+            ),
           ),
         ),
       );
-      await player.setVolume(0.9);
+      await player.setVolume(1.0);
       if (!mounted) {
         await player.dispose();
         return;
@@ -118,11 +126,14 @@ class _HafiziQuranScreenState
 
   Future<void> _playFlipSound() async {
     if (!ref.read(hafiziFlipSoundProvider)) return;
-    if (!_flipSoundReady || _flipPlayer == null) return;
+    final player = _flipPlayer;
+    if (!_flipSoundReady || player == null) return;
+    final now = DateTime.now();
+    if (now.difference(_lastFlipSoundAt).inMilliseconds < 90) return;
+    _lastFlipSoundAt = now;
     try {
-      await _flipPlayer!.pause();
-      await _flipPlayer!.seek(Duration.zero);
-      unawaited(_flipPlayer!.play().catchError((_) {}));
+      await player.seek(Duration.zero);
+      unawaited(player.play().catchError((_) {}));
     } catch (e) {
       debugPrint('[PageFlipAudio] play error: $e');
     }
@@ -907,12 +918,16 @@ class _SwipeReader extends StatefulWidget {
 class _SwipeReaderState extends State<_SwipeReader> {
   static const _maxZoom = 3.0;
 
-  late final _controller = PageController(initialPage: widget.initialPage - 1);
+  int _toCurlIndex(int pageIndex) =>
+      (widget.quran.pageCount - 1 - pageIndex).clamp(0, widget.quran.pageCount - 1);
+
+  int _fromCurlIndex(int curlIndex) =>
+      (widget.quran.pageCount - 1 - curlIndex).clamp(0, widget.quran.pageCount - 1);
+
+  late final PageCurlController _curlController = PageCurlController(
+    initialPage: _toCurlIndex(widget.initialPage - 1),
+  );
   late int _index = widget.initialPage - 1;
-  double _lastScrollPage = 0;
-  bool _soundPlayedForTurn = false;
-  bool _isReversing = false;
-  double _touchFractionY = 0.78;
 
   final _pages = <int, Widget>{};
   final _zoom = ValueNotifier(_Zoom.none);
@@ -929,33 +944,6 @@ class _SwipeReaderState extends State<_SwipeReader> {
   @override
   void initState() {
     super.initState();
-    _lastScrollPage = _index.toDouble();
-    _controller.addListener(_onScrollTick);
-  }
-
-  void _onScrollTick() {
-    if (!_controller.hasClients || !_controller.position.haveDimensions) return;
-    final page = _controller.page ?? _index.toDouble();
-    final base = page.floor();
-    final t = page - base;
-    if (t < 0.03 || t > 0.97) {
-      _soundPlayedForTurn = false;
-      _isReversing = false;
-      _lastScrollPage = page;
-      return;
-    }
-    if ((page - _lastScrollPage).abs() > 0.002) {
-      _isReversing = page < _lastScrollPage;
-    }
-    if (!_soundPlayedForTurn) {
-      final movingForward = page > _lastScrollPage && t >= 0.12;
-      final movingBackward = page < _lastScrollPage && t <= 0.88;
-      if (movingForward || movingBackward) {
-        _soundPlayedForTurn = true;
-        widget.onFlipSound();
-      }
-    }
-    _lastScrollPage = page;
   }
 
   @override
@@ -969,8 +957,7 @@ class _SwipeReaderState extends State<_SwipeReader> {
 
   @override
   void dispose() {
-    _controller.removeListener(_onScrollTick);
-    _controller.dispose();
+    _curlController.dispose();
     _zoom.dispose();
     super.dispose();
   }
@@ -991,7 +978,6 @@ class _SwipeReaderState extends State<_SwipeReader> {
 
   void _onPointerDown(PointerDownEvent event) {
     if (_viewport.height > 0) {
-      _touchFractionY = (event.localPosition.dy / _viewport.height).clamp(0.0, 1.0);
     }
     _update(() {
       _pointers[event.pointer] = event.localPosition;
@@ -1043,16 +1029,7 @@ class _SwipeReaderState extends State<_SwipeReader> {
     if (wasZoomed != _zoom.value.isZoomed) setState(() {});
   }
 
-  void _settle() {
-    if (!_controller.hasClients || !_canTurn) return;
-    final page = _controller.page;
-    if (page == null || page == page.roundToDouble()) return;
-    _controller.animateToPage(
-      page.round(),
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-    );
-  }
+  void _settle() {}
 
   Widget _page(int index) {
     final page = _pages[index] ??= HafiziScannedPage(
@@ -1094,185 +1071,32 @@ class _SwipeReaderState extends State<_SwipeReader> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                // 1. Real-time Z-ordered Physical Page Curl Engine
-                AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, _) {
-                    final current = _controller.hasClients &&
-                            _controller.position.haveDimensions
-                        ? (_controller.page ?? _index.toDouble())
-                        : _index.toDouble();
-                    final baseIdx =
-                        current.floor().clamp(0, widget.quran.pageCount - 1);
-                    final nextIdx =
-                        (baseIdx + 1).clamp(0, widget.quran.pageCount - 1);
-                    final t = (current - baseIdx).clamp(0.0, 1.0);
-
-                    final baseChild = Directionality(
-                      textDirection: appDirection,
-                      child: RepaintBoundary(child: _page(baseIdx)),
-                    );
-
-                    if (t < 0.001 || baseIdx == nextIdx) {
-                      return baseChild;
+                // GPU-accelerated 3D Physical Page Curl (RTL: drag left->right for next page)
+                PageCurlView(
+                  controller: _curlController,
+                  itemCount: widget.quran.pageCount,
+                  pageColor: widget.colors.background,
+                  backColor: widget.colors.background,
+                  ink: 0.12,
+                  shadow: 0.85,
+                  maxRadius: 56,
+                  duration: const Duration(milliseconds: 420),
+                  enableGestures: _canTurn,
+                  onPageChanged: (curlIndex) {
+                    final pageIdx = _fromCurlIndex(curlIndex);
+                    if (pageIdx != _index) {
+                      _index = pageIdx;
+                      widget.onFlipSound();
+                      widget.onPageChanged(pageIdx + 1);
                     }
-
-                    final nextChild = Directionality(
+                  },
+                  itemBuilder: (context, curlIndex) {
+                    final pageIdx = _fromCurlIndex(curlIndex);
+                    return Directionality(
                       textDirection: appDirection,
-                      child: RepaintBoundary(child: _page(nextIdx)),
-                    );
-
-                    return LayoutBuilder(
-                      builder: (context, box) {
-                        final w = box.maxWidth;
-                        final h = box.maxHeight;
-
-                        // Determine active direction:
-                        // Forward (L->R in RTL): baseChild peels left-to-right over nextChild.
-                        // Reverse (R->L in RTL): nextChild peels right-to-left over baseChild.
-                        final fromRight = _isReversing;
-                        final u = fromRight ? (1.0 - t) : t;
-                        final underPage = fromRight ? baseChild : nextChild;
-                        final topPage = fromRight ? nextChild : baseChild;
-
-                        // Peel from top corner if touched near top, bottom corner if near bottom
-                        final fromTop = _touchFractionY < 0.38;
-                        final arc = math.sin(u * math.pi);
-                        final tiltScale = (_touchFractionY - 0.5).abs() * 2.0;
-                        final liftAmount = arc * (w * (0.14 + 0.14 * tiltScale));
-
-                        final anchorY = fromTop ? 0.0 : h;
-                        final py = fromTop ? liftAmount : (h - liftAmount);
-
-                        final double px;
-                        if (fromRight) {
-                          px = (w - u * 2.0 * w).clamp(-w, w - 1.0);
-                        } else {
-                          px = (u * 2.0 * w).clamp(1.0, 2.0 * w);
-                        }
-                        final anchorX = fromRight ? w : 0.0;
-
-                        final mx = (anchorX + px) * 0.5;
-                        final my = (anchorY + py) * 0.5;
-                        final dx = px - anchorX;
-                        final dy = py - anchorY;
-                        final phi = math.atan2(dy, dx);
-
-                        final topFoldX = mx + (my * dy) / dx;
-                        final botFoldX = mx - ((h - my) * dy) / dx;
-
-                        final reflectMatrix = Matrix4.identity()
-                          ..translateByDouble(mx, my, 0, 1)
-                          ..rotateZ(phi)
-                          ..scaleByDouble(-1.0, 1.0, 1.0, 1.0)
-                          ..rotateZ(-phi)
-                          ..translateByDouble(-mx, -my, 0, 1);
-
-                        // Pure rotation matrix (no horizontal mirror!) so Arabic
-                        // script on the turning flap stays crisp & non-mirrored
-                        // just like the AnyFlip video.
-                        final flapRotateMatrix = Matrix4.identity()
-                          ..translateByDouble(mx, my, 0, 1)
-                          ..rotateZ(2.0 * phi)
-                          ..translateByDouble(-mx, -my, 0, 1);
-
-                        final edgeX = fromRight ? w : 0.0;
-                        final flapTopOuter = MatrixUtils.transformPoint(
-                          reflectMatrix,
-                          Offset(edgeX, 0),
-                        );
-                        final flapBotOuter = MatrixUtils.transformPoint(
-                          reflectMatrix,
-                          Offset(edgeX, h),
-                        );
-
-                        final isDarkPaper =
-                            widget.colors.background.computeLuminance() < 0.5;
-
-                        return ClipRect(
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              // 1. Underlying destination page sits flat
-                              underPage,
-                              // 2. Remaining flat portion of turning page
-                              ClipPath(
-                                clipper: _FoldSideClipper(
-                                  topX: topFoldX,
-                                  botX: botFoldX,
-                                  keepRight: !fromRight,
-                                ),
-                                child: topPage,
-                              ),
-                              // 3. Soft cast shadows onto both sides
-                              IgnorePointer(
-                                child: CustomPaint(
-                                  painter: _AnyFlipShadowPainter(
-                                    topFoldX: topFoldX,
-                                    botFoldX: botFoldX,
-                                    flapTopOuter: flapTopOuter,
-                                    flapBotOuter: flapBotOuter,
-                                    fromRight: fromRight,
-                                    arc: arc,
-                                  ),
-                                ),
-                              ),
-                              // 4. Crisp non-mirrored rotated paper flap (like AnyFlip)
-                              ClipPath(
-                                clipper: _FlapPolygonClipper(
-                                  topFoldX: topFoldX,
-                                  botFoldX: botFoldX,
-                                  flapTopOuter: flapTopOuter,
-                                  flapBotOuter: flapBotOuter,
-                                ),
-                                child: Stack(
-                                  fit: StackFit.expand,
-                                  children: [
-                                    ColoredBox(color: widget.colors.background),
-                                    Transform(
-                                      transform: flapRotateMatrix,
-                                      child: topPage,
-                                    ),
-                                    // Cylindrical paper highlight & crease gradient
-                                    IgnorePointer(
-                                      child: CustomPaint(
-                                        painter: _FlapSheenPainter(
-                                          topFoldX: topFoldX,
-                                          botFoldX: botFoldX,
-                                          fromRight: fromRight,
-                                          isDarkPaper: isDarkPaper,
-                                          arc: arc,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
+                      child: RepaintBoundary(child: _page(pageIdx)),
                     );
                   },
-                ),
-                // 2. Transparent RTL PageView drives native swipe physics & fling
-                Directionality(
-                  textDirection: TextDirection.rtl,
-                  child: PageView.builder(
-                    controller: _controller,
-                    physics:
-                        _canTurn ? null : const NeverScrollableScrollPhysics(),
-                    itemCount: widget.quran.pageCount,
-                    onPageChanged: (index) {
-                      _index = index;
-                      if (!_soundPlayedForTurn) {
-                        _soundPlayedForTurn = true;
-                        widget.onFlipSound();
-                      }
-                      widget.onPageChanged(index + 1);
-                    },
-                    itemBuilder: (_, _) => const SizedBox.expand(),
-                  ),
                 ),
               ],
             ),
@@ -1293,204 +1117,4 @@ class _Zoom {
   final Offset offset;
 
   bool get isZoomed => scale > 1.0;
-}
-
-class _FoldSideClipper extends CustomClipper<Path> {
-  const _FoldSideClipper({
-    required this.topX,
-    required this.botX,
-    required this.keepRight,
-  });
-
-  final double topX;
-  final double botX;
-  final bool keepRight;
-
-  @override
-  Path getClip(Size size) {
-    final w = size.width;
-    final h = size.height;
-    if (keepRight) {
-      return Path()
-        ..moveTo(topX, 0)
-        ..lineTo(w * 2, 0)
-        ..lineTo(w * 2, h)
-        ..lineTo(botX, h)
-        ..close();
-    }
-    return Path()
-      ..moveTo(-w, -h * 0.5)
-      ..lineTo(topX, 0)
-      ..lineTo(botX, h)
-      ..lineTo(-w, h * 1.5)
-      ..close();
-  }
-
-  @override
-  bool shouldReclip(_FoldSideClipper oldClipper) =>
-      oldClipper.topX != topX ||
-      oldClipper.botX != botX ||
-      oldClipper.keepRight != keepRight;
-}
-
-class _FlapPolygonClipper extends CustomClipper<Path> {
-  const _FlapPolygonClipper({
-    required this.topFoldX,
-    required this.botFoldX,
-    required this.flapTopOuter,
-    required this.flapBotOuter,
-  });
-
-  final double topFoldX;
-  final double botFoldX;
-  final Offset flapTopOuter;
-  final Offset flapBotOuter;
-
-  @override
-  Path getClip(Size size) {
-    return Path()
-      ..moveTo(topFoldX, 0)
-      ..lineTo(flapTopOuter.dx, flapTopOuter.dy)
-      ..lineTo(flapBotOuter.dx, flapBotOuter.dy)
-      ..lineTo(botFoldX, size.height)
-      ..close();
-  }
-
-  @override
-  bool shouldReclip(_FlapPolygonClipper oldClipper) =>
-      oldClipper.topFoldX != topFoldX ||
-      oldClipper.botFoldX != botFoldX ||
-      oldClipper.flapTopOuter != flapTopOuter ||
-      oldClipper.flapBotOuter != flapBotOuter;
-}
-
-class _FlapSheenPainter extends CustomPainter {
-  const _FlapSheenPainter({
-    required this.topFoldX,
-    required this.botFoldX,
-    required this.fromRight,
-    required this.isDarkPaper,
-    required this.arc,
-  });
-
-  final double topFoldX;
-  final double botFoldX;
-  final bool fromRight;
-  final bool isDarkPaper;
-  final double arc;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (arc <= 0.01) return;
-    final sheenW = 54.0 * arc;
-    final dir = fromRight ? -1.0 : 1.0;
-    final path = Path()
-      ..moveTo(topFoldX, 0)
-      ..lineTo(topFoldX + dir * sheenW, 0)
-      ..lineTo(botFoldX + dir * sheenW, size.height)
-      ..lineTo(botFoldX, size.height)
-      ..close();
-    final paint = Paint()
-      ..shader = LinearGradient(
-        begin: fromRight ? Alignment.centerRight : Alignment.centerLeft,
-        end: fromRight ? Alignment.centerLeft : Alignment.centerRight,
-        stops: const [0.0, 0.28, 0.72, 1.0],
-        colors: [
-          Colors.black.withValues(alpha: 0.20 * arc),
-          Colors.white.withValues(alpha: (isDarkPaper ? 0.16 : 0.72) * arc),
-          Colors.white.withValues(alpha: (isDarkPaper ? 0.05 : 0.24) * arc),
-          Colors.transparent,
-        ],
-      ).createShader(
-        Rect.fromLTRB(
-          math.min(topFoldX, botFoldX) - (fromRight ? sheenW : 1),
-          0,
-          math.max(topFoldX, botFoldX) + (fromRight ? 1 : sheenW),
-          size.height,
-        ),
-      );
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(_FlapSheenPainter oldDelegate) =>
-      oldDelegate.topFoldX != topFoldX ||
-      oldDelegate.botFoldX != botFoldX ||
-      oldDelegate.fromRight != fromRight ||
-      oldDelegate.arc != arc;
-}
-
-class _AnyFlipShadowPainter extends CustomPainter {
-  const _AnyFlipShadowPainter({
-    required this.topFoldX,
-    required this.botFoldX,
-    required this.flapTopOuter,
-    required this.flapBotOuter,
-    required this.fromRight,
-    required this.arc,
-  });
-
-  final double topFoldX;
-  final double botFoldX;
-  final Offset flapTopOuter;
-  final Offset flapBotOuter;
-  final bool fromRight;
-  final double arc;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (arc <= 0.01) return;
-
-    // 1. Soft shadow cast onto the revealed underlying page
-    final shadowW = 62.0 * arc;
-    final dir = fromRight ? 1.0 : -1.0;
-    final foldShadow = Path()
-      ..moveTo(topFoldX + dir * shadowW, 0)
-      ..lineTo(topFoldX, 0)
-      ..lineTo(botFoldX, size.height)
-      ..lineTo(botFoldX + dir * shadowW, size.height)
-      ..close();
-    final foldPaint = Paint()
-      ..shader = LinearGradient(
-        begin: fromRight ? Alignment.centerRight : Alignment.centerLeft,
-        end: fromRight ? Alignment.centerLeft : Alignment.centerRight,
-        colors: [
-          Colors.transparent,
-          Colors.black.withValues(alpha: 0.14 * arc),
-          Colors.black.withValues(alpha: 0.34 * arc),
-        ],
-        stops: const [0.0, 0.55, 1.0],
-      ).createShader(
-        Rect.fromLTRB(
-          math.min(topFoldX, botFoldX) - (fromRight ? 1 : shadowW),
-          0,
-          math.max(topFoldX, botFoldX) + (fromRight ? shadowW : 1),
-          size.height,
-        ),
-      );
-    canvas.drawPath(foldShadow, foldPaint);
-
-    // 2. Soft drop shadow beneath the flap's outer edge
-    final flapShadow = Path()
-      ..moveTo(flapTopOuter.dx - 20 * arc, flapTopOuter.dy)
-      ..lineTo(flapTopOuter.dx + 20 * arc, flapTopOuter.dy)
-      ..lineTo(flapBotOuter.dx + 20 * arc, flapBotOuter.dy)
-      ..lineTo(flapBotOuter.dx - 20 * arc, flapBotOuter.dy)
-      ..close();
-    canvas.drawPath(
-      flapShadow,
-      Paint()
-        ..color = Colors.black.withValues(alpha: 0.20 * arc)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_AnyFlipShadowPainter oldDelegate) =>
-      oldDelegate.topFoldX != topFoldX ||
-      oldDelegate.botFoldX != botFoldX ||
-      oldDelegate.flapTopOuter != flapTopOuter ||
-      oldDelegate.flapBotOuter != flapBotOuter ||
-      oldDelegate.fromRight != fromRight ||
-      oldDelegate.arc != arc;
 }

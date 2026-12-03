@@ -118,12 +118,60 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
                     NativePrayerConfigStore.clearMuteOverride(appContext)
                 }
 
-                // Chain next 48h alarms + roll countdown notification forward past this prayer boundary
-                val effectiveNow = if (triggerAt > 0L) {
-                    maxOf(NativeClock.now(), triggerAt + 1_500L)
-                } else {
-                    NativeClock.now()
+                // Stale-Alarm Dropper:
+                // - Up to 15 min delay (e.g. minor OEM Doze): still play full Adhan.
+                // - 15..45 min delay: post a prayer banner without blasting full late audio.
+                // - Over 45 min delay (e.g. phone turned off for hours): drop cleanly.
+                val lagMs = NativeClock.now() - triggerAt
+                if (triggerAt <= 0L || lagMs > MAX_BANNER_WINDOW_MS) {
+                    AdhanWakeLockHolder.release()
+                    return
                 }
+
+                // Dispatch Adhan audio/notification FIRST so syncEngine never races or delays it.
+                if (soundMode == "silent") {
+                    postSilentNotification(appContext, id, title, body)
+                    AdhanWakeLockHolder.release()
+                } else if (lagMs > FULL_ADHAN_WINDOW_MS) {
+                    postFallbackNotification(
+                        context = appContext,
+                        id = id,
+                        title = title,
+                        body = body,
+                        soundMode = "default",
+                        volumeType = "notification",
+                        prayerKey = prayerKey,
+                    )
+                    AdhanWakeLockHolder.release()
+                } else {
+                    val serviceIntent = Intent(appContext, AdhanForegroundService::class.java).apply {
+                        action = AdhanForegroundService.ACTION_START_ADHAN
+                        putExtra(EXTRA_ID, id)
+                        putExtra(EXTRA_TITLE, title)
+                        putExtra(EXTRA_BODY, body)
+                        putExtra(EXTRA_SOUND_MODE, soundMode)
+                        putExtra(EXTRA_VOLUME_TYPE, volumeType)
+                        putExtra(EXTRA_PRAYER_KEY, prayerKey)
+                    }
+                    try {
+                        ContextCompat.startForegroundService(appContext, serviceIntent)
+                    } catch (_: Exception) {
+                        // Fail-safe on Android 12+/14+ or strict OEMs (HiOS/MIUI/ColorOS)
+                        postFallbackNotification(
+                            context = appContext,
+                            id = id,
+                            title = title,
+                            body = body,
+                            soundMode = soundMode,
+                            volumeType = volumeType,
+                            prayerKey = prayerKey,
+                        )
+                        AdhanWakeLockHolder.release()
+                    }
+                }
+
+                // Chain next 48h alarms + roll countdown notification forward past this prayer boundary
+                val effectiveNow = maxOf(NativeClock.now(), triggerAt + 1_500L)
                 if (inlineExecutionForTest) {
                     if (id != 9999) {
                         AdhanAlarmScheduler.syncEngine(appContext, effectiveNow)
@@ -139,61 +187,6 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
                             pendingResult.finish()
                         }
                     }
-                }
-
-                // Stale-Alarm Dropper:
-                // - Up to 15 min delay (e.g. minor OEM Doze): still play full Adhan.
-                // - 15..45 min delay: post a prayer banner without blasting full late audio.
-                // - Over 45 min delay (e.g. phone turned off for hours): drop cleanly.
-                val lagMs = NativeClock.now() - triggerAt
-                if (triggerAt <= 0L || lagMs > MAX_BANNER_WINDOW_MS) {
-                    AdhanWakeLockHolder.release()
-                    return
-                }
-
-                if (soundMode == "silent") {
-                    postSilentNotification(appContext, id, title, body)
-                    AdhanWakeLockHolder.release()
-                    return
-                }
-
-                if (lagMs > FULL_ADHAN_WINDOW_MS) {
-                    postFallbackNotification(
-                        context = appContext,
-                        id = id,
-                        title = title,
-                        body = body,
-                        soundMode = "default",
-                        volumeType = "notification",
-                        prayerKey = prayerKey,
-                    )
-                    AdhanWakeLockHolder.release()
-                    return
-                }
-
-                val serviceIntent = Intent(appContext, AdhanForegroundService::class.java).apply {
-                    action = AdhanForegroundService.ACTION_START_ADHAN
-                    putExtra(EXTRA_ID, id)
-                    putExtra(EXTRA_TITLE, title)
-                    putExtra(EXTRA_BODY, body)
-                    putExtra(EXTRA_SOUND_MODE, soundMode)
-                    putExtra(EXTRA_VOLUME_TYPE, volumeType)
-                    putExtra(EXTRA_PRAYER_KEY, prayerKey)
-                }
-                try {
-                    ContextCompat.startForegroundService(appContext, serviceIntent)
-                } catch (_: Exception) {
-                    // Fail-safe on Android 12+/14+ or strict OEMs (HiOS/MIUI/ColorOS)
-                    postFallbackNotification(
-                        context = appContext,
-                        id = id,
-                        title = title,
-                        body = body,
-                        soundMode = soundMode,
-                        volumeType = volumeType,
-                        prayerKey = prayerKey,
-                    )
-                    AdhanWakeLockHolder.release()
                 }
             }
         }

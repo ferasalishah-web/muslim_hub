@@ -410,15 +410,22 @@ class MainActivity : AudioServiceActivity() {
 
     private fun openBatterySettingsSafely(result: MethodChannel.Result) {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !isBatteryUnrestricted()) {
+                val hasPermission = checkSelfPermission(android.Manifest.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+                if (hasPermission) {
+                    val directPopup = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                        data = Uri.parse("package:$packageName")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    if (packageManager.resolveActivity(directPopup, 0) != null) {
+                        startActivity(directPopup)
+                        result.success(true)
+                        return
+                    }
                 }
-                startActivity(intent)
-                result.success(true)
-            } else {
-                result.success(true)
             }
+            openAppDetailsSafely(result)
         } catch (_: Exception) {
             openAppDetailsSafely(result)
         }
@@ -454,6 +461,8 @@ class MainActivity : AudioServiceActivity() {
             ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"),
             ComponentName("com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity"),
             ComponentName("com.transsion.phonemaster", "com.cyin.himgr.autostart.AutoStartActivity"),
+            ComponentName("com.transsion.phonemaster", "com.cyin.himgr.autostart.AutoStartManagementActivity"),
+            ComponentName("com.transsion.phonemaster", "com.transsion.phonemaster.autostart.AutoStartActivity"),
         )
         for (component in candidates) {
             try {

@@ -86,7 +86,7 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 350));
 
         // If Urdu, scroll and tap Urdu card
         if (isUrdu) {
@@ -95,21 +95,26 @@ void main() {
             50,
           );
           await tester.tap(find.byKey(const ValueKey('lang_ur')));
-          await tester.pumpAndSettle();
+          await tester.pump(const Duration(milliseconds: 350));
         }
 
         // Check Step 1
         expect(tester.takeException(), isNull, reason: 'Step 1 overflow at width $width isUrdu=$isUrdu');
 
-        // Tap Continue to Step 2
+        // Tap Continue to Step 2 (Features)
         await tester.tap(find.text(isUrdu ? 'آگے بڑھیں' : 'Continue'));
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 350));
         expect(tester.takeException(), isNull, reason: 'Step 2 overflow at width $width isUrdu=$isUrdu');
 
-        // Tap Continue to Step 3
+        // Tap Continue to Step 3 (Location)
         await tester.tap(find.text(isUrdu ? 'آگے بڑھیں' : 'Continue'));
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 350));
         expect(tester.takeException(), isNull, reason: 'Step 3 overflow at width $width isUrdu=$isUrdu');
+
+        // Tap Continue to Step 4 (Notifications)
+        await tester.tap(find.text(isUrdu ? 'آگے بڑھیں' : 'Continue'));
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(tester.takeException(), isNull, reason: 'Step 4 overflow at width $width isUrdu=$isUrdu');
       }
     }
   });

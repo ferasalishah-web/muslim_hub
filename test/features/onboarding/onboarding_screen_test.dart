@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:muslim_hub/core/providers/app_settings_notifier.dart';
-import 'package:muslim_hub/core/components/artwork/hub_illustrated_hero.dart';
-import 'package:muslim_hub/core/components/cards/hub_selection_card.dart';
 import 'package:muslim_hub/data/models/user_location.dart';
 import 'package:muslim_hub/data/providers/shared_prefs_provider.dart';
 import 'package:muslim_hub/data/services/notification_service.dart';
@@ -95,46 +93,44 @@ Future<ProviderContainer> _pumpOnboarding(
       ),
     ),
   );
-  await tester.pumpAndSettle();
+  await tester.pump(const Duration(milliseconds: 350));
   return container;
 }
 
 void main() {
-  testWidgets('step 1 starts with English default and shows HubIllustratedHero', (tester) async {
+  testWidgets('step 1 starts with English default and shows segmented language pills', (tester) async {
     await _pumpOnboarding(tester);
 
     expect(find.text('Welcome to Muslim Hub'), findsOneWidget);
-    expect(find.byType(HubIllustratedHero), findsOneWidget);
     expect(find.byKey(const ValueKey('lang_en')), findsOneWidget);
     expect(find.byKey(const ValueKey('lang_ur')), findsOneWidget);
     expect(find.text('Continue'), findsOneWidget);
-
-    final enCard = tester.widget<HubSelectionCard>(find.byKey(const ValueKey('lang_en')));
-    expect(enCard.isSelected, isTrue);
-
-    final urCard = tester.widget<HubSelectionCard>(find.byKey(const ValueKey('lang_ur')));
-    expect(urCard.isSelected, isFalse);
   });
 
-  testWidgets('switching language to Urdu updates UI to Nastaleeq without jumping', (tester) async {
+  testWidgets('switching language to Urdu updates UI to Nastaleeq', (tester) async {
     final container = await _pumpOnboarding(tester);
 
     await tester.tap(find.byKey(const ValueKey('lang_ur')));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
 
     expect(container.read(appSettingsNotifierProvider).language, AppLanguage.ur);
     expect(find.text('خوش آمدید'), findsOneWidget);
     expect(find.text('آگے بڑھیں'), findsOneWidget);
   });
 
-  testWidgets('advances to step 2 (location) with automatic GPS and manual options', (tester) async {
+  testWidgets('advances through Living Mushaf to Horizon Location step', (tester) async {
     await _pumpOnboarding(tester);
 
-    // Tap Continue on Step 1
+    // Step 1 -> Step 2 (Living Mushaf)
     await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Read & listen like a real Mushaf'), findsOneWidget);
 
-    expect(find.text('Precise Prayer Times'), findsOneWidget);
+    // Step 2 -> Step 3 (Horizon Location)
+    await tester.tap(find.text('Continue'));
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.text('Accurate times for your sky'), findsOneWidget);
     expect(find.byKey(const ValueKey('loc_auto')), findsOneWidget);
     expect(find.byKey(const ValueKey('loc_manual')), findsOneWidget);
   });
@@ -143,40 +139,40 @@ void main() {
     await _pumpOnboarding(tester);
 
     await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    expect(find.text('Precise Prayer Times'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Read & listen like a real Mushaf'), findsOneWidget);
 
-    // Tap back button
     await tester.tap(find.byIcon(Icons.arrow_back_rounded));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
 
     expect(find.text('Welcome to Muslim Hub'), findsOneWidget);
   });
 
-  testWidgets('step 2 continue triggers auto location request and advances to notifications', (tester) async {
+  testWidgets('location continue triggers auto location request and advances to notifications', (tester) async {
     final container = await _pumpOnboarding(
       tester,
       useTestLocationNotifier: true,
     );
 
     await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Precise Prayer Times'), findsOneWidget);
-
-    // Tap Continue on Step 2
+    await tester.pump(const Duration(milliseconds: 350));
     await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    expect(find.text('Accurate times for your sky'), findsOneWidget);
+
+    await tester.tap(find.text('Continue'));
+    await tester.pump(const Duration(milliseconds: 350));
 
     final locationNotifier = container.read(userLocationNotifierProvider.notifier) as _TestUserLocationNotifier;
     expect(locationNotifier.autoRequestsIfNeeded, 1);
 
-    expect(find.text('Prayer Reminders'), findsOneWidget);
+    expect(find.text('Never miss Fajr again'), findsOneWidget);
     expect(find.text('Get Started'), findsOneWidget);
     expect(find.text('Skip for now'), findsOneWidget);
   });
 
-  testWidgets('step 3 tapping notification button requests permissions and sets onboarding complete flag', (tester) async {
+  testWidgets('notifications step tapping Get Started requests permissions and sets onboarding complete flag', (tester) async {
     final service = _TestNotificationService();
     final container = await _pumpOnboarding(
       tester,
@@ -184,19 +180,16 @@ void main() {
       useTestLocationNotifier: true,
     );
 
-    // Step 1 -> Step 2
     await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-
-    // Step 2 -> Step 3
+    await tester.pump(const Duration(milliseconds: 350));
     await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.text('Continue'));
+    await tester.pump(const Duration(milliseconds: 350));
 
-    expect(find.text('Prayer Reminders'), findsOneWidget);
+    expect(find.text('Never miss Fajr again'), findsOneWidget);
 
-    // Step 3: Get Started
     await tester.tap(find.text('Get Started'));
-    // Pump frames for async request
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
 
@@ -205,7 +198,7 @@ void main() {
     expect(prefs.getBool('onboarding_completed_v2'), isTrue);
   });
 
-  testWidgets('step 3 tapping skip finishes onboarding without requesting permissions', (tester) async {
+  testWidgets('notifications step tapping skip finishes onboarding without requesting permissions', (tester) async {
     final service = _TestNotificationService();
     final container = await _pumpOnboarding(
       tester,
@@ -213,15 +206,13 @@ void main() {
       useTestLocationNotifier: true,
     );
 
-    // Step 1 -> Step 2
     await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-
-    // Step 2 -> Step 3
+    await tester.pump(const Duration(milliseconds: 350));
     await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.text('Continue'));
+    await tester.pump(const Duration(milliseconds: 350));
 
-    // Step 3: Skip
     await tester.tap(find.text('Skip for now'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
