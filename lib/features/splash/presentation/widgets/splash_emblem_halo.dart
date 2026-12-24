@@ -56,12 +56,12 @@ class SplashEmblemHalo extends StatelessWidget {
                 width: 1.0,
               ),
             ),
-            padding: const EdgeInsets.all(13),
+            padding: const EdgeInsets.all(8),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(14),
               child: Image.asset(
                 'assets/images/app_icon_ui.png',
-                fit: BoxFit.cover,
+                fit: BoxFit.contain,
                 errorBuilder: (_, _, _) => Icon(
                   FlutterIslamicIcons.mosque,
                   size: 40,

@@ -70,21 +70,21 @@ dev_dependencies:
 flutter_launcher_icons:
   android: "ic_launcher"
   ios: true
-  image_path: "assets/images/app_icon.png"
+  image_path: "assets/images/app_icon_launcher.png"
   min_sdk_android: 24
   remove_alpha_ios: true
-  adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: "assets/images/app_icon.png"
+  adaptive_icon_background: "#014647"
+  adaptive_icon_foreground: "assets/images/splash_icon.png"
   web:
     generate: true
-    image_path: "assets/images/app_icon.png"
-    background_color: "#016257"
-    theme_color: "#016257"
+    image_path: "assets/images/app_icon_launcher.png"
+    background_color: "#014647"
+    theme_color: "#014647"
 
 flutter_native_splash:
   color: "#F7F5F0"
   color_dark: "#0E0D0C"
-  image: "assets/images/app_icon.png"
+  image: "assets/images/app_icon_ui.png"
 
   android_12:
     color: "#F7F5F0"

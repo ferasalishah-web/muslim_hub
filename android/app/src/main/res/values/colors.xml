@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#FFFFFF</color>
+    <color name="ic_launcher_background">#014647</color>
     <color name="splash_bg">#F7F5F0</color>
 
     <!-- Adaptive Light-Mode Sanctuary Tokens (Warm Alabaster & Illuminated Antique Gold) -->
