@@ -1,6 +1,7 @@
 import 'package:clock/clock.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_islamic_icons/flutter_islamic_icons.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:muslim_hub/core/providers/app_settings_notifier.dart';
@@ -394,17 +395,25 @@ class _RamadanSummaryBanner extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 38,
-            height: 38,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
-              color: HubColors.sagePrimary.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(11),
+              color: HubColors.goldAccent.withValues(
+                alpha: isDark ? 0.16 : 0.12,
+              ),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: HubColors.goldAccent.withValues(
+                  alpha: isDark ? 0.30 : 0.24,
+                ),
+                width: 0.85,
+              ),
             ),
             alignment: Alignment.center,
-            child: const Icon(
-              Icons.nights_stay_rounded,
-              color: HubColors.sagePrimary,
-              size: 20,
+            child: Icon(
+              FlutterIslamicIcons.ramadan,
+              color: isDark ? HubColors.goldSoft : const Color(0xFF9A6B14),
+              size: 21,
             ),
           ),
           const SizedBox(width: 12),
