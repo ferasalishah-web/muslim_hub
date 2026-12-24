@@ -1,10 +1,12 @@
 import 'package:adhan/adhan.dart';
+import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:flutter/material.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:intl/intl.dart';
 import 'package:muslim_hub/core/components/hub_badge.dart';
 import 'package:muslim_hub/core/components/hub_card.dart';
 import 'package:muslim_hub/core/extensions/hijri_date_formatter.dart';
+import 'package:muslim_hub/core/design_system/hub_design_tokens.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
 import 'package:muslim_hub/core/theme/hub_spacing.dart';
 import 'package:muslim_hub/features/prayer_times/application/prayer_times_settings.dart';
@@ -71,17 +73,18 @@ class SinglePrayerDailyCard extends StatelessWidget {
         ? '—'
         : (driftMinutes > 0 ? '+${driftMinutes}m' : '${driftMinutes}m');
 
+    final gold = HubColors.goldIcon(isDark);
+    final todayBg = HubDesignTokens.primaryButtonBg(isDark);
+    final todayFg = HubDesignTokens.primaryButtonFg(isDark);
     final cardBg = isCurrentDay
-        ? HubColors.sagePrimary.withValues(alpha: isDark ? 0.14 : 0.05)
+        ? HubDesignTokens.parchmentSurface(isDark)
         : HubColors.surface(isDark);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: HubSpacing.xs),
       child: HubCard(
         backgroundColor: cardBg,
-        borderColor: isCurrentDay
-            ? HubColors.sagePrimary.withValues(alpha: 0.65)
-            : null,
+        borderColor: isCurrentDay ? HubColors.goldBorder(isDark) : null,
         padding: const EdgeInsets.symmetric(
           horizontal: HubSpacing.mdCompact,
           vertical: HubSpacing.sm,
@@ -89,13 +92,13 @@ class SinglePrayerDailyCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // 1. Editorial Date Block (solid sage anchor on Today)
+            // 1. Editorial Date Block
             Container(
               width: 46,
               height: 50,
               decoration: BoxDecoration(
                 color: isCurrentDay
-                    ? HubColors.sagePrimary
+                    ? todayBg
                     : HubColors.surfaceElevated(isDark),
                 borderRadius: BorderRadius.circular(HubSpacing.radiusMd),
                 border: isCurrentDay
@@ -116,7 +119,7 @@ class SinglePrayerDailyCard extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                       fontFeatures: const [FontFeature.tabularFigures()],
                       color: isCurrentDay
-                          ? Colors.white
+                          ? todayFg
                           : HubColors.textPrimary(isDark),
                       height: 1.15,
                     ),
@@ -128,7 +131,7 @@ class SinglePrayerDailyCard extends StatelessWidget {
                       fontSize: 10.5,
                       fontWeight: FontWeight.w600,
                       color: isCurrentDay
-                          ? Colors.white.withValues(alpha: 0.85)
+                          ? todayFg.withValues(alpha: 0.85)
                           : HubColors.textSecondary(isDark),
                     ),
                   ),
@@ -154,9 +157,7 @@ class SinglePrayerDailyCard extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                           fontFeatures: const [FontFeature.tabularFigures()],
                           color: isCurrentDay
-                              ? (isDark
-                                  ? const Color(0xFF6EE7B7)
-                                  : HubColors.sagePrimary)
+                              ? gold
                               : HubColors.textPrimary(isDark),
                         ),
                       ),
@@ -176,7 +177,7 @@ class SinglePrayerDailyCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+                      fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
                       color: HubColors.textSecondary(isDark),
@@ -188,7 +189,7 @@ class SinglePrayerDailyCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+                      fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
                       fontSize: 11,
                       fontWeight: FontWeight.w400,
                       color: HubColors.textMuted(isDark),
@@ -212,9 +213,7 @@ class SinglePrayerDailyCard extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                     fontFeatures: const [FontFeature.tabularFigures()],
                     color: driftMinutes > 0
-                        ? (isDark
-                            ? const Color(0xFF6EE7B7)
-                            : HubColors.sagePrimary)
+                        ? gold
                         : (driftMinutes < 0
                             ? HubColors.goldAccent
                             : HubColors.textMuted(isDark)),
@@ -224,7 +223,7 @@ class SinglePrayerDailyCard extends StatelessWidget {
                 Text(
                   isUrdu ? 'یکم سے فرق' : 'vs 1st',
                   style: TextStyle(
-                    fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+                    fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
                     fontSize: 10,
                     fontWeight: FontWeight.w500,
                     color: HubColors.textMuted(isDark),

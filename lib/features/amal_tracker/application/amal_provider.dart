@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hooks_riverpod/legacy.dart';
+import 'package:muslim_hub/core/utils/test_environment.dart';
 import 'package:muslim_hub/data/providers/shared_prefs_provider.dart';
 import 'package:muslim_hub/data/repositories/amal_repository.dart';
 import 'package:muslim_hub/features/amal_tracker/application/amal_logic.dart';
@@ -32,19 +35,20 @@ String _formatDateKey(DateTime date) =>
 
 class CurrentAmalRecordNotifier extends Notifier<DailyAmalRecord> {
   static const String _recordPrefix = 'amal_record_v2_';
-
-  String get _storageKey {
-    final date = ref.watch(selectedAmalDateProvider);
-    return '$_recordPrefix${_formatDateKey(date)}';
-  }
+  static const MethodChannel _adhanChannel = MethodChannel(
+    'com.smartailabs.muslim.hub/adhan_alarms',
+  );
 
   @override
   DailyAmalRecord build() {
     final selectedDate = ref.watch(selectedAmalDateProvider);
     final dateKey = _formatDateKey(selectedDate);
     final prefs = ref.watch(sharedPreferencesProvider);
+    return _readRecord(prefs, dateKey);
+  }
 
-    final rawJson = prefs.getString(_storageKey);
+  DailyAmalRecord _readRecord(dynamic prefs, String dateKey) {
+    final rawJson = prefs.getString('$_recordPrefix$dateKey') as String?;
     if (rawJson != null) {
       try {
         final map = jsonDecode(rawJson) as Map<String, dynamic>;
@@ -87,12 +91,35 @@ class CurrentAmalRecordNotifier extends Notifier<DailyAmalRecord> {
     return DailyAmalRecord.initial(dateKey);
   }
 
+  /// Flushes Flutter's in-memory SharedPreferences cache and reloads today's
+  /// record from disk so native Android 1-tap notification logs appear instantly.
+  Future<void> syncFromDisk() async {
+    try {
+      final prefs = ref.read(sharedPreferencesProvider);
+      await prefs.reload();
+      final selectedDate = ref.read(selectedAmalDateProvider);
+      final dateKey = _formatDateKey(selectedDate);
+      final fresh = _readRecord(prefs, dateKey);
+      state = fresh;
+      ref.invalidate(amalWeeklyInsightsProvider);
+      ref.invalidate(amalMonthlyInsightsProvider);
+      ref.invalidate(amalYearlyInsightsProvider);
+    } catch (_) {}
+  }
+
   void setPrayerStatus(String prayerName, PrayerLogStatus status) {
     AmalLogics.onActionTap();
     final updated = Map<String, PrayerLogStatus>.from(state.farzPrayers);
     updated[prayerName] = status;
     state = state.copyWith(farzPrayers: updated);
     _persist();
+    if (!isTestBinding) {
+      unawaited(
+        _adhanChannel
+            .invokeMethod<void>('refreshPrayerNotification')
+            .catchError((_) {}),
+      );
+    }
   }
 
   void updateRawatib(SunanRawatibState rawatib) {

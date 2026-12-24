@@ -36,7 +36,15 @@
 # -- Audio Service & Background Playback (Quran & Adhan) ------------------------
 -keep class com.ryanheise.audioservice.** { *; }
 -keep class com.ryanheise.just_audio.** { *; }
+-keep class androidx.media3.** { *; }
+-keep class com.google.android.exoplayer2.** { *; }
 -dontwarn com.ryanheise.**
+-dontwarn androidx.media3.**
+-dontwarn com.google.android.exoplayer2.**
+
+# -- Location & Geocoding Services ----------------------------------------------
+-keep class com.baseflow.geolocator.** { *; }
+-dontwarn com.baseflow.geolocator.**
 
 # -- Local Notifications & Exact Alarms (Daily Namaz Alarms) --------------------
 -keep class com.dexterous.flutterlocalnotifications.** { *; }

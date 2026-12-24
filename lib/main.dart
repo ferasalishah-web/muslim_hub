@@ -9,7 +9,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:muslim_hub/core/components/hub_error_fallback.dart';
 import 'package:muslim_hub/core/providers/app_settings_notifier.dart';
+import 'package:muslim_hub/core/typography/protected_script_font_loader.dart';
 import 'package:muslim_hub/core/theme/app_theme.dart';
 import 'package:muslim_hub/core/theme/hub_physics.dart';
 import 'package:muslim_hub/core/providers/core_providers.dart';
@@ -46,31 +48,21 @@ void main() async {
     ),
   );
 
+  // Disciplined decoded-image memory cap (64 MB / 120 images) to prevent OOM
+  // kills on 2-3 GB RAM devices while scrolling Mushaf pages & reciter avatars.
+  PaintingBinding.instance.imageCache
+    ..maximumSizeBytes = 64 * 1024 * 1024
+    ..maximumSize = 120;
+
+  // Branded release-mode fallback so users never see an unstyled grey crash box.
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    if (kReleaseMode) return const HubErrorFallback();
+    return ErrorWidget(details.exception);
+  };
+
   // Strip debugPrint in production release builds to prevent log leaks and performance overhead
   if (kReleaseMode) {
     debugPrint = (String? message, {int? wrapWidth}) {};
-  }
-
-  if (!kIsWeb) {
-    try {
-      await JustAudioBackground.init(
-        androidNotificationChannelId: 'com.ryanheise.bg_demo.channel.audio',
-        androidNotificationChannelName: 'Audio playback',
-        androidNotificationIcon: 'drawable/ic_stat_muslim_hub',
-        notificationColor: const Color(0xFF055C43),
-        androidNotificationOngoing: false,
-        androidStopForegroundOnPause: true,
-      ).timeout(const Duration(seconds: 3));
-    } catch (e) {
-      debugPrint('JustAudioBackground init skipped or failed: $e');
-    }
-
-    try {
-      await BackgroundPrayerWorker.initialize()
-          .timeout(const Duration(seconds: 3));
-    } catch (e) {
-      debugPrint('BackgroundPrayerWorker initialize skipped or failed: $e');
-    }
   }
 
   // Uncaught Flutter framework error handling
@@ -85,24 +77,39 @@ void main() async {
     return true;
   };
 
-  PackageInfo? packageInfo;
-  try {
-    packageInfo = await PackageInfo.fromPlatform();
-  } catch (e) {
-    debugPrint('PackageInfo skipped or failed: $e');
-  }
+  // Run critical startup I/O in parallel so the first frame paints immediately.
+  late final PackageInfo? packageInfo;
+  late final AppDatabase? database;
+  late final SharedPreferences sharedPreferences;
 
-  AppDatabase? database;
-  if (!kIsWeb) {
+  final packageInfoFuture = () async {
+    try {
+      return await PackageInfo.fromPlatform();
+    } catch (e) {
+      debugPrint('PackageInfo skipped or failed: $e');
+      return null;
+    }
+  }();
+
+  final databaseFuture = () async {
+    if (kIsWeb) return null;
     try {
       final dbDir = await getApplicationDocumentsDirectory();
       final dbFile = File('${dbDir.path}/muslim_hub_db');
-      database = await AppDatabase.open(path: dbFile.path);
+      return await AppDatabase.open(path: dbFile.path);
     } catch (e) {
       debugPrint('AppDatabase open skipped or failed: $e');
+      return null;
     }
-  }
-  final sharedPreferences = await SharedPreferences.getInstance();
+  }();
+
+  final prefsFuture = SharedPreferences.getInstance();
+  final scriptFontFuture = ProtectedScriptFontLoader.ensureLoaded();
+
+  packageInfo = await packageInfoFuture;
+  database = await databaseFuture;
+  sharedPreferences = await prefsFuture;
+  await scriptFontFuture;
   final rxSharedPreferences = RxSharedPreferences(sharedPreferences);
 
   runApp(
@@ -133,8 +140,38 @@ class _MyAppState extends ConsumerState<MyApp> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      unawaited(_initBackgroundServicesPostFrame());
       unawaited(ref.read(reciterImageServiceProvider).syncAllRecitersInBackground());
     });
+  }
+
+  Future<void> _initBackgroundServicesPostFrame() async {
+    if (kIsWeb) return;
+    await Future.wait([
+      () async {
+        try {
+          await JustAudioBackground.init(
+            androidNotificationChannelId:
+                'com.smartailabs.muslim.hub.channel.audio',
+            androidNotificationChannelName: 'Quran Audio Playback',
+            androidNotificationIcon: 'drawable/ic_stat_muslim_hub',
+            notificationColor: const Color(0xFF9A762A),
+            androidNotificationOngoing: false,
+            androidStopForegroundOnPause: true,
+          ).timeout(const Duration(seconds: 3));
+        } catch (e) {
+          debugPrint('JustAudioBackground init skipped or failed: $e');
+        }
+      }(),
+      () async {
+        try {
+          await BackgroundPrayerWorker.initialize()
+              .timeout(const Duration(seconds: 3));
+        } catch (e) {
+          debugPrint('BackgroundPrayerWorker initialize skipped or failed: $e');
+        }
+      }(),
+    ]);
   }
 
   @override

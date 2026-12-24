@@ -7,6 +7,7 @@ abstract final class AnalyticsScreenNames {
 
   static const home = 'Home Screen';
   static const quran = 'Quran Screen';
+  static const amal = 'Amal Screen';
   static const qibla = 'Qibla Screen';
   static const settings = 'Settings Screen';
   static const language = 'Language Screen';
@@ -33,17 +34,15 @@ abstract final class AnalyticsScreenNames {
 
   static const _routeNames = <String, String>{
     Navigator.defaultRouteName: home,
-    AppRoutes.privacy: 'Privacy Policy Screen',
-    AppRoutes.terms: 'Terms and Conditions Screen',
     AppRoutes.prayerTimes: 'Prayer Times Screen',
     AppRoutes.prayerSolace: 'Prayer Solace Screen',
     AppRoutes.ramadanCalendar: 'Ramadan Calendar Screen',
     AppRoutes.hijriCalendar: 'Hijri Calendar Screen',
+    AppRoutes.zakat: 'Zakat Calculator Screen',
     AppRoutes.asmaulHusna: 'Asma ul Husna Screen',
     AppRoutes.asmaUnNabi: 'Asma un Nabi Screen',
     AppRoutes.developerSharedPrefs: 'Developer Preferences Screen',
     AppRoutes.developerPanel: 'Developer Panel Screen',
-    AppRoutes.dailyPrayer: 'Daily Prayer Screen',
     AppRoutes.readQuranHome: 'Read Quran Screen',
     AppRoutes.listenQuranHome: 'Listen Quran Screen',
     AppRoutes.quranDetails: 'Quran Details Screen',
@@ -60,8 +59,6 @@ abstract final class AnalyticsScreenNames {
     AppRoutes.wuduProcedure: 'Wudu Procedure Screen',
     AppRoutes.wuduGuide: 'Wudu Guide Screen',
     AppRoutes.completeNamazGuide: 'Complete Namaz Guide Screen',
-    AppRoutes.prayerCategory: 'Prayer Category Screen',
-    AppRoutes.prayerDetail: 'Prayer Details Screen',
     AppRoutes.duas: 'Duas & Azkar Screen',
     AppRoutes.duaDetail: 'Dua Detail Screen',
     AppRoutes.settings: 'Settings Screen',
@@ -72,16 +69,13 @@ abstract final class AnalyticsScreenNames {
     AppRoutes.theme: 'Theme Screen',
     AppRoutes.qibla: 'Qibla Screen',
     AppRoutes.dhikr: 'Dhikr Screen',
-    AppRoutes.amal: 'Amal Screen',
+    AppRoutes.amal: amal,
     AppRoutes.calculationMethod: 'Calculation Method Screen',
     AppRoutes.juristicMethod: 'Juristic Method Screen',
     AppRoutes.highLatitudeRule: 'High Latitude Rule Screen',
     AppRoutes.hijriCorrection: 'Hijri Correction Screen',
     AppRoutes.notificationSound: 'Notification Sound Screen',
     AppRoutes.prayerNotificationSettings: 'Prayer Notification Settings Screen',
-    AppRoutes.about: 'About Screen',
-    AppRoutes.version: 'Version Screen',
-    AppRoutes.licenses: 'Licenses Screen',
   };
 
   static String? fromRouteName(

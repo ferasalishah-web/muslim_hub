@@ -74,3 +74,10 @@ key.properties
 *.aab
 /test.md
 
+# Widget Preview related
+.widget_preview/
+
+# Local-only protected Quran script pack (not pushed to public GitHub repo;
+# open-source clones automatically fall back to bundled IBM Plex Sans Arabic)
+assets/data/script_pack.bin
+assets/fonts/DigitalKhattIndoPak.otf

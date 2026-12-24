@@ -91,10 +91,10 @@ void main() {
         // If Urdu, scroll and tap Urdu card
         if (isUrdu) {
           await tester.scrollUntilVisible(
-            find.byKey(const ValueKey('lang_ur')),
+            find.byKey(const ValueKey('onboarding_lang_ur')),
             50,
           );
-          await tester.tap(find.byKey(const ValueKey('lang_ur')));
+          await tester.tap(find.byKey(const ValueKey('onboarding_lang_ur')));
           await tester.pump(const Duration(milliseconds: 350));
         }
 

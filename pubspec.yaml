@@ -1,7 +1,7 @@
 name: muslim_hub
 description: Muslim Hub - Your Daily Islamic Companion
 publish_to: "none"
-version: 2.0.0+20
+version: 2.1.0+21
 
 environment:
   sdk: ">=3.10.0 <4.0.0"
@@ -29,7 +29,6 @@ dependencies:
   package_info_plus: ^10.2.0
   url_launcher: ^6.2.3
   share_plus: ^13.2.0
-  flutter_spinkit: ^5.2.0
   http: ^1.2.2
   flutter_localizations:
     sdk: flutter
@@ -41,8 +40,6 @@ dependencies:
   adhan: ^2.0.0+1
   geolocator: ^14.0.2
 
-  flutter_slidable: ^4.0.0
-  cached_network_image: ^3.3.1
   hijri: ^3.0.0
 
   in_app_update: ^4.2.5
@@ -53,9 +50,7 @@ dependencies:
   flutter_timezone: ^5.1.0
   app_settings: ^7.0.0
   geocoding: ^4.0.0
-  shimmer: ^3.0.0
 
-  flutter_staggered_grid_view: ^0.7.0
   toastification: ^3.2.0
   clock: ^1.1.2
   paper_curl: ^0.1.0
@@ -87,27 +82,29 @@ flutter_launcher_icons:
     theme_color: "#016257"
 
 flutter_native_splash:
-  color: "#016257"
+  color: "#F7F5F0"
+  color_dark: "#0E0D0C"
   image: "assets/images/app_icon.png"
 
   android_12:
-    color: "#016257"
+    color: "#F7F5F0"
+    color_dark: "#0E0D0C"
     image: "assets/images/splash_icon.png"
 
 flutter:
   uses-material-design: true
   generate: true
   assets:
-    - assets/legal.json
+    - assets/data/
     - assets/quran.json.gz
-    - assets/images/app_icon.png
+    - assets/images/app_icon_ui.png
     - assets/images/asr.webp
     - assets/images/dhuhr.webp
     - assets/images/fajr.webp
     - assets/images/isha.webp
     - assets/images/maghrib.webp
     - assets/sounds/azan1.mp3
-    - assets/sounds/creatorshome-turn-a-page-336933.mp3
+    - assets/sounds/page_flip.wav
 
   fonts:
     - family: Urbanist
@@ -120,13 +117,10 @@ flutter:
           weight: 600
         - asset: assets/fonts/Urbanist-Bold.ttf
           weight: 700
-    - family: Kitab
+    - family: IBM Plex Sans Arabic
       fonts:
-        - asset: assets/fonts/Kitab-Regular.ttf
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
           weight: 400
-        - asset: assets/fonts/Kitab-Bold.ttf
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
           weight: 700
-    - family: Noto Nastaliq Urdu
-      fonts:
-        - asset: assets/fonts/NotoNastaliqUrdu.ttf
 

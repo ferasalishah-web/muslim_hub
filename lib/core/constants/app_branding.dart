@@ -4,8 +4,8 @@ class AppBranding {
 
   static const String appName = 'Muslim Hub';
   static const String appPackage = 'com.smartailabs.muslim.hub';
-  static const String appIcon = 'assets/images/app_icon.png';
-  static const String fallbackIcon = 'assets/images/app_icon.png';
+  static const String appIcon = 'assets/images/app_icon_ui.png';
+  static const String fallbackIcon = 'assets/images/app_icon_ui.png';
   static const String companyName = 'SmartAI Labs';
   static const String companyLocation = 'Peshawar, KPK, PK';
   static const String supportEmail = 'smartailabs@gmail.com';

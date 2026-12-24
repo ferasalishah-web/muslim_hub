@@ -23,28 +23,35 @@ final homeLiveTimeProvider = StreamProvider.autoDispose<DateTime>((ref) {
   return controller.stream;
 });
 
-/// Prayer snapshot provider that reacts to location and time updates
+/// Prayer snapshot provider that reacts to location and minute/date boundaries
+/// without triggering 1-Hz astronomical recalculations.
 final homePrayerSnapshotProvider = Provider.autoDispose<PrayerSnapshot?>((ref) {
   final location = ref.watch(userLocationNotifierProvider);
   if (location == null) return null;
 
-  final now = ref.watch(homeLiveTimeProvider).value ?? DateTime.now();
+  final minuteNow = ref.watch(
+    homeLiveTimeProvider.select((asyncNow) {
+      final dt = asyncNow.value ?? DateTime.now();
+      return DateTime(dt.year, dt.month, dt.day, dt.hour, dt.minute);
+    }),
+  );
+  final todayDate = DateTime(minuteNow.year, minuteNow.month, minuteNow.day);
   final today = ref.watch(prayerTimesProvider(location));
   final yesterday = ref.watch(
     prayerTimesForDateProvider((
       location,
-      now.subtract(const Duration(days: 1)),
+      todayDate.subtract(const Duration(days: 1)),
     )),
   );
   final tomorrow = ref.watch(
     prayerTimesForDateProvider((
       location,
-      now.add(const Duration(days: 1)),
+      todayDate.add(const Duration(days: 1)),
     )),
   );
 
   return PrayerSnapshot.fromPrayerTimes(
-    now: now,
+    now: minuteNow,
     yesterday: yesterday,
     today: today,
     tomorrow: tomorrow,
@@ -63,9 +70,14 @@ final homeForbiddenWindowsProvider =
 final homeCurrentForbiddenWindowProvider =
     Provider.autoDispose<ForbiddenTimeWindow?>((ref) {
       final windows = ref.watch(homeForbiddenWindowsProvider);
-      final now = ref.watch(homeLiveTimeProvider).value ?? DateTime.now();
+      final minuteNow = ref.watch(
+        homeLiveTimeProvider.select((asyncNow) {
+          final dt = asyncNow.value ?? DateTime.now();
+          return DateTime(dt.year, dt.month, dt.day, dt.hour, dt.minute);
+        }),
+      );
       for (final window in windows) {
-        if (window.isCurrent(now)) {
+        if (window.isCurrent(minuteNow)) {
           return window;
         }
       }

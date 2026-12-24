@@ -45,18 +45,22 @@ class AsmaUlHusna {
   }
 }
 
+final List<AsmaUlHusna> _cachedAsmaUlHusna = List<AsmaUlHusna>.unmodifiable(
+  (jsonDecode(asmaUlHusnaJson) as List<dynamic>)
+      .map((e) => AsmaUlHusna.fromJson(e as Map<String, dynamic>)),
+);
+
+final List<AsmaUlHusna> _cachedAsmaUnNabi = List<AsmaUlHusna>.unmodifiable(
+  (jsonDecode(asmaUnNabiJson) as List<dynamic>)
+      .map((e) => AsmaUlHusna.fromJson(e as Map<String, dynamic>)),
+);
+
 final asmaUlHusnaProvider = Provider<List<AsmaUlHusna>>((ref) {
-  final json = jsonDecode(asmaUlHusnaJson) as List<dynamic>;
-  return json
-      .map((e) => AsmaUlHusna.fromJson(e as Map<String, dynamic>))
-      .toList();
+  return _cachedAsmaUlHusna;
 });
 
 final asmaUnNabiProvider = Provider<List<AsmaUlHusna>>((ref) {
-  final json = jsonDecode(asmaUnNabiJson) as List<dynamic>;
-  return json
-      .map((e) => AsmaUlHusna.fromJson(e as Map<String, dynamic>))
-      .toList();
+  return _cachedAsmaUnNabi;
 });
 
 final sacredNamesProvider =

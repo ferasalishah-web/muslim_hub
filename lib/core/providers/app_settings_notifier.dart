@@ -6,6 +6,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:muslim_hub/core/providers/current_day_provider.dart';
 import 'package:muslim_hub/data/models/hijri_correction.dart';
 import 'package:muslim_hub/data/storage/storage_box.dart';
+import 'package:muslim_hub/features/quran/application/quran_view_settings_provider.dart';
 
 final appSettingsStorageBoxProvider = Provider<StorageBox<AppSettings>>((ref) {
   final factory = ref.watch(storageBoxProvider);
@@ -56,6 +57,9 @@ class AppSettingsNotifier extends Notifier<AppSettings> {
 
   void setLanguage(AppLanguage language) {
     state = state.copyWith(language: language);
+    ref
+        .read(quranViewSettingsNotifierProvider.notifier)
+        .syncWithAppLanguageCode(language.languageCode);
   }
 
   void setHijriCorrection(HijriCorrection hijriCorrection) {

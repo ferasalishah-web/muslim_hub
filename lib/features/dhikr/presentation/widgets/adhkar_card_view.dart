@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:muslim_hub/core/components/hub_card.dart';
 import 'package:muslim_hub/core/components/motion/hub_staggered_entrance.dart';
+import 'package:muslim_hub/core/design_system/hub_design_tokens.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
 import 'package:muslim_hub/core/theme/hub_physics.dart';
 import 'package:muslim_hub/core/theme/hub_spacing.dart';
@@ -145,7 +146,7 @@ class _AdhkarCardViewState extends State<AdhkarCardView> {
                     PhosphorIcon(
                       PhosphorIcons.info,
                       size: 14,
-                      color: HubColors.sagePrimary,
+                      color: HubColors.goldIcon(isDark),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -170,9 +171,10 @@ class _AdhkarCardViewState extends State<AdhkarCardView> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: isCompleted
                       ? HubColors.surfaceElevated(isDark)
-                      : HubColors.sagePrimary,
-                  foregroundColor:
-                      isCompleted ? HubColors.textMuted(isDark) : Colors.white,
+                      : HubDesignTokens.primaryButtonBg(isDark),
+                  foregroundColor: isCompleted
+                      ? HubColors.textMuted(isDark)
+                      : HubDesignTokens.primaryButtonFg(isDark),
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(

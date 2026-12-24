@@ -1,51 +1,48 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:muslim_hub/core/components/hub_bottom_sheet.dart';
-import 'package:muslim_hub/core/components/hub_card.dart';
-import 'package:muslim_hub/core/components/hub_touch_feedback.dart';
-import 'package:muslim_hub/core/theme/hub_spacing.dart';
+import 'package:muslim_hub/core/design_system/hub_design_system.dart';
 import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:muslim_hub/features/quran/hafizi_quran/application/hafizi_page_theme.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
-/// Modal bottom card allowing users to switch across 8 distinct duotone Mushaf
-/// reading themes, toggle page-flip sound on/off, view pinch-zoom tips, and jump
-/// to the Surah/Juz index — with uniform card styling and zero text cutouts.
+/// Unified [HubBottomSheet] allowing users to switch across 8 distinct duotone
+/// Mushaf reading themes, toggle page-flip sound, view zoom tips, and jump to
+/// the Surah & Juz index.
 class HafiziDisplaySheet extends ConsumerWidget {
   const HafiziDisplaySheet({
     super.key,
     required this.colors,
-    required this.onOpenIndex,
+    this.onOpenIndex,
   });
 
   final HafiziPageColors colors;
-  final VoidCallback onOpenIndex;
+  final VoidCallback? onOpenIndex;
 
   static Future<void> show(
     BuildContext context, {
     required HafiziPageColors colors,
-    required VoidCallback onOpenIndex,
+    VoidCallback? onOpenIndex,
   }) {
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
     return HubBottomSheet.show<void>(
       context: context,
-      backgroundColor: colors.background,
-      borderColor: colors.frame.withValues(alpha: 0.4),
       title: isUrdu ? 'مطالعہ، تھیمز اور آواز' : 'Reading Themes & Sound',
-      titleColor: colors.text,
+      subtitle: isUrdu
+          ? 'مصحف کا رنگ اور صفحہ پلٹنے کی آواز'
+          : 'Mushaf paper themes & page-turn audio',
       child: HafiziDisplaySheet(colors: colors, onOpenIndex: onOpenIndex),
     );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
     final fontFamily = isUrdu ? urduFontFamily : latinFontFamily;
     final currentTheme = ref.watch(hafiziThemeProvider);
     final soundEnabled = ref.watch(hafiziFlipSoundProvider);
-
-    final text = colors.text;
-    final accent = colors.accent;
+    final gold = HubColors.goldIcon(isDark);
 
     final themeOptions = <({
       HafiziTheme theme,
@@ -60,8 +57,8 @@ class HafiziDisplaySheet extends ConsumerWidget {
         title: isUrdu ? 'کلاسک' : 'Classic',
         tag: isUrdu ? 'ڈیفالٹ' : 'Default',
         bgColor: const Color(0xFFFFFFFF),
-        accentColor: const Color(0xFF0F766E),
-        inkColor: const Color(0xFF141A17),
+        accentColor: const Color(0xFF9A762A),
+        inkColor: const Color(0xFF1C1A17),
       ),
       (
         theme: HafiziTheme.sepia,
@@ -91,9 +88,9 @@ class HafiziDisplaySheet extends ConsumerWidget {
         theme: HafiziTheme.midnight,
         title: isUrdu ? 'مڈ نائٹ' : 'Midnight',
         tag: null,
-        bgColor: const Color(0xFF111212),
-        accentColor: const Color(0xFF94A3B8),
-        inkColor: const Color(0xFFF6F6F2),
+        bgColor: const Color(0xFF11100E),
+        accentColor: const Color(0xFFE7CE8E),
+        inkColor: const Color(0xFFF6F3EC),
       ),
       (
         theme: HafiziTheme.emerald,
@@ -121,10 +118,10 @@ class HafiziDisplaySheet extends ConsumerWidget {
       ),
     ];
 
-    return SingleChildScrollView(
+    return Padding(
       padding: const EdgeInsets.fromLTRB(
         HubSpacing.lg,
-        HubSpacing.sm,
+        HubSpacing.md,
         HubSpacing.lg,
         HubSpacing.lg,
       ),
@@ -133,18 +130,17 @@ class HafiziDisplaySheet extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            isUrdu ? 'مصحف کے تھیمز' : 'READING THEMES',
+            isUrdu ? 'مصحف کے تھیمز' : 'Reading Themes',
             style: TextStyle(
               fontFamily: fontFamily,
-              fontSize: 11.5,
+              fontSize: 13,
               fontWeight: FontWeight.w700,
-              letterSpacing: isUrdu ? 0 : 1.0,
-              color: text.withValues(alpha: 0.6),
+              color: HubColors.textSecondary(isDark),
             ),
           ),
           const SizedBox(height: 10),
 
-          // Uniform 4-column grid of all 8 themes with matching geometry
+          // Uniform 4-column grid of all 8 duotone themes
           LayoutBuilder(
             builder: (context, constraints) {
               const spacing = 8.0;
@@ -164,7 +160,7 @@ class HafiziDisplaySheet extends ConsumerWidget {
                       bgColor: item.bgColor,
                       accentColor: item.accentColor,
                       inkColor: item.inkColor,
-                      activeBorderColor: accent,
+                      activeBorderColor: gold,
                       fontFamily: fontFamily,
                       isUrdu: isUrdu,
                       onTap: () {
@@ -179,178 +175,42 @@ class HafiziDisplaySheet extends ConsumerWidget {
               );
             },
           ),
+
           const SizedBox(height: 16),
 
-          // Uniform Action Card 1: Page-Turn Sound On/Off
-          _UnifiedSheetCard(
+          // Unified Settings Group Card (Audio, Zoom Tip, Surah & Juz Index)
+          HubSheetGroupCard(
             key: const ValueKey('sixteen-line-sound-toggle-card'),
-            colors: colors,
-            isHighlighted: soundEnabled,
-            icon: soundEnabled
-                ? Icons.volume_up_rounded
-                : Icons.volume_off_rounded,
-            title: isUrdu ? 'صفحہ پلٹنے کی آواز' : 'Page-Turn Sound',
-            subtitle: soundEnabled
-                ? (isUrdu
-                      ? 'صفحہ پلٹتے وقت کاغذ کی آواز آن ہے'
-                      : 'Paper flip sound effect is On')
-                : (isUrdu
-                      ? 'خاموش مطالعہ کے لیے آواز بند ہے'
-                      : 'Silent reading mode (Sound Off)'),
-            fontFamily: fontFamily,
-            isUrdu: isUrdu,
-            onTap: () {
-              HapticFeedback.selectionClick();
-              ref
-                  .read(hafiziFlipSoundProvider.notifier)
-                  .setEnabled(!soundEnabled);
-            },
-            trailing: Switch.adaptive(
-              key: const ValueKey('sixteen-line-sound-switch'),
-              value: soundEnabled,
-              activeTrackColor: accent,
-              onChanged: (value) {
-                HapticFeedback.selectionClick();
-                ref.read(hafiziFlipSoundProvider.notifier).setEnabled(value);
-              },
-            ),
+            children: [
+              HubSheetToggleTile(
+                key: const ValueKey('sixteen-line-sound-switch'),
+                icon: soundEnabled
+                    ? PhosphorIcons.speakerHigh
+                    : PhosphorIcons.speakerSlash,
+                title: isUrdu ? 'صفحہ پلٹنے کی آواز' : 'Page-Turn Sound',
+                subtitle: soundEnabled
+                    ? (isUrdu
+                          ? 'صفحہ پلٹتے وقت کاغذ کی آواز آن ہے'
+                          : 'Paper flip sound effect is on')
+                    : (isUrdu
+                          ? 'خاموش مطالعہ کے لیے آواز بند ہے'
+                          : 'Silent reading mode'),
+                value: soundEnabled,
+                onChanged: (value) {
+                  ref.read(hafiziFlipSoundProvider.notifier).setEnabled(value);
+                },
+              ),
+              HubSheetActionTile(
+                icon: PhosphorIcons.magnifyingGlassPlus,
+                title: isUrdu ? 'زوم اور آف لائن مطالعہ' : 'Zoom & Offline Mode',
+                subtitle: isUrdu
+                    ? 'دو انگلیوں سے ۳ گنا زوم · ڈبل ٹیپ سے ری سیٹ'
+                    : 'Pinch to zoom up to 3x · Double-tap to reset',
+                showChevron: false,
+                onTap: () {},
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
-
-          // Uniform Action Card 2: Zoom & Offline Tip
-          _UnifiedSheetCard(
-            colors: colors,
-            icon: Icons.pinch_rounded,
-            title: isUrdu ? 'زوم اور آف لائن مطالعہ' : 'Zoom & Offline Mode',
-            subtitle: isUrdu
-                ? 'دو انگلیوں سے ۳ گنا زوم • ڈبل ٹیپ سے ری سیٹ'
-                : 'Pinch to zoom up to 3x • Double-tap to reset',
-            fontFamily: fontFamily,
-            isUrdu: isUrdu,
-          ),
-          const SizedBox(height: 10),
-
-          // Uniform Action Card 3: Open Surah & Juz Index
-          _UnifiedSheetCard(
-            key: const ValueKey('sixteen-line-open-index-card'),
-            colors: colors,
-            icon: Icons.format_list_bulleted_rounded,
-            title: isUrdu
-                ? 'سورۃ اور پارہ انڈیکس کھولیں'
-                : 'Open Surah & Juz Index',
-            subtitle: isUrdu
-                ? 'تمام ۱۱۴ سورتیں اور ۳۰ پارے دیکھیں'
-                : 'Browse all 114 Surahs & 30 Juz',
-            fontFamily: fontFamily,
-            isUrdu: isUrdu,
-            onTap: () {
-              Navigator.of(context).pop();
-              onOpenIndex();
-            },
-            trailing: Icon(
-              isUrdu
-                  ? Icons.chevron_left_rounded
-                  : Icons.chevron_right_rounded,
-              size: 20,
-              color: accent,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Consistent card shell shared across every row below the theme grid so all
-/// cards match in radius, border hairline, padding, and icon container size.
-class _UnifiedSheetCard extends StatelessWidget {
-  const _UnifiedSheetCard({
-    super.key,
-    required this.colors,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.fontFamily,
-    required this.isUrdu,
-    this.isHighlighted = false,
-    this.trailing,
-    this.onTap,
-  });
-
-  final HafiziPageColors colors;
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String fontFamily;
-  final bool isUrdu;
-  final bool isHighlighted;
-  final Widget? trailing;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = colors.text;
-    final accent = colors.accent;
-    final frame = colors.frame;
-
-    return HubCard(
-      onTap: onTap,
-      borderRadius: 14,
-      padding: const EdgeInsets.symmetric(
-        horizontal: HubSpacing.mdCompact,
-        vertical: 11,
-      ),
-      backgroundColor: isHighlighted
-          ? accent.withValues(alpha: 0.08)
-          : text.withValues(alpha: 0.04),
-      borderColor: isHighlighted
-          ? accent.withValues(alpha: 0.45)
-          : frame.withValues(alpha: 0.28),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            alignment: Alignment.center,
-            child: Icon(icon, size: 19, color: accent),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontFamily: fontFamily,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: text,
-                    height: isUrdu ? 1.45 : 1.25,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: TextStyle(
-                    fontFamily: fontFamily,
-                    fontSize: 11.5,
-                    color: text.withValues(alpha: 0.68),
-                    height: isUrdu ? 1.4 : 1.25,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (trailing != null) ...[
-            const SizedBox(width: 8),
-            trailing!,
-          ],
         ],
       ),
     );
@@ -402,85 +262,67 @@ class _ThemeOptionTile extends StatelessWidget {
             border: Border.all(
               color: isSelected
                   ? activeBorderColor
-                  : inkColor.withValues(alpha: isDarkBg ? 0.22 : 0.16),
-              width: isSelected ? 2.0 : 1.0,
+                  : (isDarkBg
+                        ? Colors.white.withValues(alpha: 0.16)
+                        : Colors.black.withValues(alpha: 0.12)),
+              width: isSelected ? 1.8 : 1.0,
             ),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: activeBorderColor.withValues(alpha: 0.25),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 3,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: accentColor,
-                  border: Border.all(
-                    color: inkColor.withValues(alpha: isSelected ? 0.9 : 0.35),
-                    width: 1.4,
-                  ),
-                ),
-                child: isSelected
-                    ? Icon(
-                        Icons.check_rounded,
-                        size: 14,
-                        color: isDarkBg
-                            ? const Color(0xFF0A0E0C)
-                            : Colors.white,
-                      )
-                    : null,
-              ),
-              const SizedBox(height: 5),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontFamily: fontFamily,
-                    fontSize: 11.5,
-                    height: isUrdu ? 1.4 : 1.2,
-                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                    color: isSelected
-                        ? (isDarkBg ? accentColor : activeBorderColor)
-                        : inkColor.withValues(alpha: 0.88),
-                  ),
-                ),
-              ),
-              if (tag != null)
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    tag!,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'ع',
                     style: TextStyle(
-                      fontFamily: fontFamily,
-                      fontSize: 9.5,
-                      height: isUrdu ? 1.3 : 1.15,
-                      fontWeight: FontWeight.w600,
-                      color: (isDarkBg ? accentColor : activeBorderColor)
-                          .withValues(alpha: 0.78),
+                      fontFamily: HubTypography.arabicFontFamily,
+                      fontFamilyFallback: HubTypography.arabicFontFallback,
+                      fontSize: 18,
+                      height: 1.25,
+                      color: inkColor,
                     ),
                   ),
+                  if (isSelected) ...[
+                    const SizedBox(width: 4),
+                    Icon(
+                      PhosphorIcons.checkCircleFill,
+                      size: 14,
+                      color: activeBorderColor,
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 5),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: fontFamily,
+                  fontSize: 11.5,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                  color: inkColor,
+                  height: isUrdu ? 1.4 : 1.2,
                 ),
+              ),
+              if (tag != null) ...[
+                const SizedBox(height: 2),
+                Text(
+                  tag!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: fontFamily,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w600,
+                    color: accentColor,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

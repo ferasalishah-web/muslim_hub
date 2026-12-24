@@ -6,7 +6,7 @@
     android:paddingTop="2dp"
     android:paddingBottom="2dp">
 
-    <!-- Quiet Atmospheric Meta Row -->
+    <!-- Clean Top Meta Row -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -24,24 +24,30 @@
             android:includeFontPadding="false"
             android:maxLines="1"
             android:textColor="@color/notif_text_secondary"
-            android:textSize="11sp" />
+            android:textSize="11.5sp" />
 
         <TextView
             android:id="@+id/expanded_hijri"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:background="@drawable/notif_meta_pill"
             android:fontFamily="sans-serif-medium"
             android:includeFontPadding="false"
             android:maxLines="1"
+            android:paddingLeft="8dp"
+            android:paddingTop="2.5dp"
+            android:paddingRight="8dp"
+            android:paddingBottom="2.5dp"
             android:textColor="@color/notif_gold"
-            android:textSize="11sp" />
+            android:textSize="10.5sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Editorial Hero Row (Borderless Typography + Tabular Live Chronometer) -->
+    <!-- Editorial Hero Row -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="7dp"
+        android:layout_marginTop="8dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -49,12 +55,24 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginEnd="12dp"
+            android:layout_marginEnd="10dp"
             android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/expanded_eyebrow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="@color/notif_text_secondary"
+                android:textSize="11.5sp" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -65,48 +83,54 @@
                     android:ellipsize="end"
                     android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
+                    android:letterSpacing="-0.02"
                     android:maxLines="1"
                     android:textColor="@color/notif_text_primary"
-                    android:textSize="19.5sp"
+                    android:textSize="23sp"
                     android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/expanded_prayer_arabic"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="7dp"
+                    android:fontFamily="sans-serif"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="@color/notif_gold"
+                    android:textSize="15sp"
+                    android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/expanded_status_badge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="7dp"
+                    android:layout_marginStart="6dp"
                     android:background="@drawable/notif_pill_amber"
                     android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
-                    android:letterSpacing="0.06"
                     android:paddingLeft="6dp"
                     android:paddingTop="2dp"
                     android:paddingRight="6dp"
                     android:paddingBottom="2dp"
                     android:textColor="@color/notif_amber"
-                    android:textSize="9sp"
+                    android:textSize="9.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
             </LinearLayout>
-
-            <TextView
-                android:id="@+id/expanded_window_info"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:textColor="@color/notif_text_muted"
-                android:textSize="11.5sp" />
         </LinearLayout>
 
+        <!-- Illuminated Gold Countdown Capsule -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:gravity="end"
-            android:orientation="vertical">
+            android:background="@drawable/notif_timer_capsule"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingLeft="11dp"
+            android:paddingTop="5dp"
+            android:paddingRight="11dp"
+            android:paddingBottom="5dp">
 
             <Chronometer
                 android:id="@+id/expanded_chronometer"
@@ -116,39 +140,41 @@
                 android:fontFamily="sans-serif-medium"
                 android:fontFeatureSettings="tnum"
                 android:includeFontPadding="false"
+                android:letterSpacing="-0.01"
                 android:textColor="@color/notif_emerald"
-                android:textSize="21sp"
+                android:textSize="19.5sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/expanded_timer_caption"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="1dp"
                 android:fontFamily="sans-serif-medium"
                 android:includeFontPadding="false"
-                android:letterSpacing="0.08"
-                android:textColor="@color/notif_text_muted"
-                android:textSize="9sp" />
+                android:textColor="@color/notif_text_secondary"
+                android:textSize="9.5sp" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Procedural Celestial Horizon Curve (aligned 1:1 with 5 prayer columns below) -->
+    <!-- Living Illuminated Solar Horizon Arc (Canvas) -->
     <ImageView
-        android:id="@+id/expanded_horizon_art"
+        android:id="@+id/expanded_solar_bar"
         android:layout_width="match_parent"
-        android:layout_height="36dp"
-        android:layout_marginTop="5dp"
+        android:layout_height="26dp"
+        android:layout_marginTop="6dp"
+        android:layout_marginBottom="6dp"
         android:contentDescription="@null"
         android:scaleType="fitXY" />
 
-    <!-- Borderless 5-Prayer Editorial Columns (Only Active Upcoming Prayer Gets Whisper Capsule) -->
+    <!-- Unified Recessed 5-Prayer Timetable Dock -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
+        android:background="@drawable/notif_prayer_dock"
         android:baselineAligned="false"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:padding="4dp">
 
         <LinearLayout
             android:id="@+id/col_fajr"
@@ -157,8 +183,10 @@
             android:layout_weight="1"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingLeft="2dp"
+            android:paddingTop="5dp"
+            android:paddingRight="2dp"
+            android:paddingBottom="5dp">
 
             <TextView
                 android:id="@+id/lbl_fajr"
@@ -173,12 +201,13 @@
                 android:id="@+id/time_fajr"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="3dp"
                 android:fontFamily="sans-serif-medium"
                 android:fontFeatureSettings="tnum"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:textSize="10.5sp" />
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
@@ -188,8 +217,10 @@
             android:layout_weight="1"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingLeft="2dp"
+            android:paddingTop="5dp"
+            android:paddingRight="2dp"
+            android:paddingBottom="5dp">
 
             <TextView
                 android:id="@+id/lbl_dhuhr"
@@ -204,12 +235,13 @@
                 android:id="@+id/time_dhuhr"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="3dp"
                 android:fontFamily="sans-serif-medium"
                 android:fontFeatureSettings="tnum"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:textSize="10.5sp" />
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
@@ -219,8 +251,10 @@
             android:layout_weight="1"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingLeft="2dp"
+            android:paddingTop="5dp"
+            android:paddingRight="2dp"
+            android:paddingBottom="5dp">
 
             <TextView
                 android:id="@+id/lbl_asr"
@@ -235,12 +269,13 @@
                 android:id="@+id/time_asr"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="3dp"
                 android:fontFamily="sans-serif-medium"
                 android:fontFeatureSettings="tnum"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:textSize="10.5sp" />
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
@@ -250,8 +285,10 @@
             android:layout_weight="1"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingLeft="2dp"
+            android:paddingTop="5dp"
+            android:paddingRight="2dp"
+            android:paddingBottom="5dp">
 
             <TextView
                 android:id="@+id/lbl_maghrib"
@@ -266,12 +303,13 @@
                 android:id="@+id/time_maghrib"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="3dp"
                 android:fontFamily="sans-serif-medium"
                 android:fontFeatureSettings="tnum"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:textSize="10.5sp" />
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
@@ -281,8 +319,10 @@
             android:layout_weight="1"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+            android:paddingLeft="2dp"
+            android:paddingTop="5dp"
+            android:paddingRight="2dp"
+            android:paddingBottom="5dp">
 
             <TextView
                 android:id="@+id/lbl_isha"
@@ -297,13 +337,77 @@
                 android:id="@+id/time_isha"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="3dp"
                 android:fontFamily="sans-serif-medium"
                 android:fontFeatureSettings="tnum"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:textSize="10.5sp" />
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
         </LinearLayout>
+    </LinearLayout>
+
+    <!-- 3-Pill Interactive Footer (1-Tap Mark Prayed · Mute · Qibla) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/expanded_prayed_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/notif_timer_capsule"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingLeft="10dp"
+            android:paddingTop="4dp"
+            android:paddingRight="10dp"
+            android:paddingBottom="4dp"
+            android:textColor="@color/notif_emerald"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/expanded_mute_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/notif_meta_pill"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingLeft="9dp"
+            android:paddingTop="4dp"
+            android:paddingRight="9dp"
+            android:paddingBottom="4dp"
+            android:textColor="@color/notif_text_secondary"
+            android:textSize="10.5sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/expanded_qibla_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/notif_meta_pill"
+            android:fontFamily="sans-serif-medium"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingLeft="10dp"
+            android:paddingTop="4dp"
+            android:paddingRight="10dp"
+            android:paddingBottom="4dp"
+            android:textColor="@color/notif_gold"
+            android:textSize="10.5sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
 </LinearLayout>

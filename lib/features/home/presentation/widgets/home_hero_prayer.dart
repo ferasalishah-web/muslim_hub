@@ -207,7 +207,7 @@ class _HomeHeroPrayerState extends ConsumerState<HomeHeroPrayer>
         ? (isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309))
         : (isDark ? const Color(0xFFE2C98C) : const Color(0xFF8C661F));
     final emeraldText =
-        isDark ? const Color(0xFF34D399) : HubColors.sagePrimary;
+        isDark ? const Color(0xFFE7CE8E) : HubColors.sagePrimary;
 
     final cardBorderColor = isUrgentWindow
         ? (isDark ? const Color(0x4DFBBF24) : const Color(0x38B45309))
@@ -529,7 +529,7 @@ class _ReadinessStatusCapsule extends StatelessWidget {
     final tintColor = isWarning
         ? (isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309))
         : adhanArmed
-            ? (isDark ? const Color(0xFF6EE7B7) : const Color(0xFF047857))
+            ? (isDark ? const Color(0xFFE7CE8E) : const Color(0xFF9A762A))
             : (isDark ? const Color(0xFF8CA89D) : const Color(0xFF566E66));
 
     final label = needsFix

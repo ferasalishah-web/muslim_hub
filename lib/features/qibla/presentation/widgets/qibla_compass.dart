@@ -8,15 +8,71 @@ import 'package:flutter_device_compass/flutter_device_compass.dart';
 import 'package:flutter_islamic_icons/flutter_islamic_icons.dart';
 import 'package:flutter_qiblah_advanced/flutter_qiblah_advanced.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:muslim_hub/core/components/hub_touch_feedback.dart';
+import 'package:muslim_hub/core/design_system/hub_design_tokens.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
+import 'package:muslim_hub/core/theme/hub_physics.dart';
 import 'package:muslim_hub/core/theme/hub_spacing.dart';
 import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:muslim_hub/data/models/user_location.dart';
+import 'package:muslim_hub/data/providers/shared_prefs_provider.dart';
 import 'package:muslim_hub/features/prayer_times/application/user_location_notifier.dart';
 import 'package:muslim_hub/features/qibla/domain/qibla_math.dart';
 import 'package:muslim_hub/features/qibla/presentation/widgets/qibla_metrics_grid.dart';
 import 'package:muslim_hub/features/settings/presentation/widgets/settings_palette.dart';
 import 'package:muslim_hub/l10n/app_localization_ext.dart';
+
+enum QiblaCompassTemplate {
+  astrolabe,
+  kiswahGold,
+  madinahEmerald,
+  minimalist;
+
+  String label({required bool isUrdu}) => switch (this) {
+    astrolabe => isUrdu ? 'اصطرلاب' : 'Astrolabe',
+    kiswahGold => isUrdu ? 'کسوہ' : 'Kiswah',
+    madinahEmerald => isUrdu ? 'مدینہ' : 'Madinah',
+    minimalist => isUrdu ? 'سادہ' : 'Minimal',
+  };
+
+  Color swatchColor(bool isDark) => switch (this) {
+    astrolabe => HubColors.goldAccent,
+    kiswahGold => const Color(0xFF1A1610),
+    madinahEmerald => const Color(0xFF0A4D3C),
+    minimalist => isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
+  };
+}
+
+class QiblaCompassTemplateNotifier extends Notifier<QiblaCompassTemplate> {
+  static const _prefKey = 'qibla_compass_template_v1';
+
+  @override
+  QiblaCompassTemplate build() {
+    try {
+      final prefs = ref.watch(sharedPreferencesProvider);
+      final saved = prefs.getString(_prefKey);
+      return QiblaCompassTemplate.values
+              .where((t) => t.name == saved)
+              .firstOrNull ??
+          QiblaCompassTemplate.astrolabe;
+    } catch (_) {
+      return QiblaCompassTemplate.astrolabe;
+    }
+  }
+
+  void select(QiblaCompassTemplate template) {
+    if (state == template) return;
+    state = template;
+    try {
+      ref.read(sharedPreferencesProvider).setString(_prefKey, template.name);
+    } catch (_) {}
+  }
+}
+
+final qiblaCompassTemplateProvider =
+    NotifierProvider<QiblaCompassTemplateNotifier, QiblaCompassTemplate>(
+      QiblaCompassTemplateNotifier.new,
+    );
 
 /// Emits normalized compass heading updates from device hardware sensors.
 /// Overridable in widget tests so Qibla rendering is deterministically testable.
@@ -172,8 +228,12 @@ class _LocationPermissionState extends StatelessWidget {
                     : context.loc.grantLocationPermission,
               ),
               style: FilledButton.styleFrom(
-                backgroundColor: HubColors.sagePrimary,
-                foregroundColor: Colors.white,
+                backgroundColor: HubDesignTokens.primaryButtonBg(
+                  Theme.of(context).brightness == Brightness.dark,
+                ),
+                foregroundColor: HubDesignTokens.primaryButtonFg(
+                  Theme.of(context).brightness == Brightness.dark,
+                ),
                 minimumSize: const Size(0, 42),
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 shape: RoundedRectangleBorder(
@@ -315,6 +375,7 @@ class _LiveQiblaCompassState extends ConsumerState<_LiveQiblaCompass> {
 
     final alignment = _hasData ? QiblaAlignment.fromAngle(_qiblahAngle) : null;
     final isAligned = alignment?.isAligned ?? false;
+    final template = ref.watch(qiblaCompassTemplateProvider);
     final instruction = alignment != null
         ? _instruction(context, alignment)
         : (isUrdu ? 'قبلہ رخ حاصل کیا جا رہا ہے...' : 'Calibrating heading...');
@@ -322,116 +383,130 @@ class _LiveQiblaCompassState extends ConsumerState<_LiveQiblaCompass> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final availableHeight = constraints.maxHeight;
-        // Dynamically scaled diameter so all 4 metrics cards fit on screen without being cut off
-        final widthBound = (constraints.maxWidth - 40).clamp(160.0, 260.0);
-        final heightBound = (availableHeight * 0.44).clamp(160.0, 250.0);
+        // Dynamically scaled diameter so guidance pill, compass, template switcher,
+        // and all 4 metric cards fit cleanly on screen with zero bottom cutoff.
+        final widthBound = (constraints.maxWidth - 40).clamp(175.0, 268.0);
+        final heightBound = (availableHeight * 0.42).clamp(175.0, 260.0);
         final diameter = math.min(widthBound, heightBound);
 
         return SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: availableHeight),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                const SizedBox(height: HubSpacing.xs),
-
-                // Direction Guidance Banner (rendered on frame 0 to prevent spinner blanking)
-                Semantics(
-                  liveRegion: true,
-                  label: instruction,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 300),
-                    curve: Curves.easeOutCubic,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
+          physics: kHubScrollPhysics,
+          padding: const EdgeInsets.only(top: 6, bottom: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Direction Guidance Banner (rendered on frame 0 to prevent spinner blanking)
+              Semantics(
+                liveRegion: true,
+                label: instruction,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutCubic,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isAligned
+                        ? HubColors.goldSurface(isDark)
+                        : HubColors.surface(isDark),
+                    borderRadius: BorderRadius.circular(HubSpacing.radiusCard),
+                    border: Border.all(
                       color: isAligned
-                          ? HubColors.sagePrimary.withValues(alpha: isDark ? 0.25 : 0.12)
-                          : (isDark
-                              ? Colors.white.withValues(alpha: 0.05)
-                              : Colors.black.withValues(alpha: 0.04)),
-                      borderRadius: BorderRadius.circular(HubSpacing.radiusCard),
-                      border: Border.all(
-                        color: isAligned
-                            ? HubColors.sagePrimary
-                            : HubColors.border(isDark),
-                        width: isAligned ? 1.5 : 1.0,
-                      ),
-                      boxShadow: isAligned
-                          ? [
-                              BoxShadow(
-                                color: HubColors.sagePrimary.withValues(alpha: 0.25),
-                                blurRadius: 12,
-                                offset: const Offset(0, 2),
-                              ),
-                            ]
-                          : null,
+                          ? HubColors.goldIcon(isDark)
+                          : HubColors.border(isDark),
+                      width: isAligned ? 1.4 : 0.9,
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          alignment == null
-                              ? Icons.explore_outlined
-                              : (isAligned
+                    boxShadow: isAligned
+                        ? [
+                            BoxShadow(
+                              color: HubColors.goldAccent.withValues(
+                                alpha: isDark ? 0.22 : 0.16,
+                              ),
+                              blurRadius: 12,
+                              offset: const Offset(0, 2),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        alignment == null
+                            ? Icons.explore_outlined
+                            : (isAligned
                                   ? Icons.check_circle_rounded
                                   : (alignment.direction ==
-                                          QiblaTurnDirection.left
-                                      ? Icons.rotate_left_rounded
-                                      : Icons.rotate_right_rounded)),
-                          size: 18,
+                                            QiblaTurnDirection.left
+                                        ? Icons.rotate_left_rounded
+                                        : Icons.rotate_right_rounded)),
+                        size: 18,
+                        color: isAligned
+                            ? HubColors.goldIcon(isDark)
+                            : HubColors.textSecondary(isDark),
+                      ),
+                      const SizedBox(width: 8),
+                      AnimatedDefaultTextStyle(
+                        duration: const Duration(milliseconds: 220),
+                        style: TextStyle(
                           color: isAligned
-                              ? HubColors.sagePrimary
-                              : (isDark
-                                  ? HubColors.darkTextSecondary
-                                  : HubColors.lightTextSecondary),
+                              ? (isDark
+                                    ? HubColors.goldSoft
+                                    : HubColors.lightTextPrimary)
+                              : palette.title,
+                          fontFamily: localizedFontFamily(context),
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
                         ),
-                        const SizedBox(width: 8),
-                        AnimatedDefaultTextStyle(
-                          duration: const Duration(milliseconds: 220),
-                          style: TextStyle(
-                            color: isAligned
-                                ? (isDark ? Colors.white : HubColors.sagePrimary)
-                                : palette.title,
-                            fontFamily: localizedFontFamily(context),
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          child: Text(instruction, textAlign: TextAlign.center),
-                        ),
-                      ],
-                    ),
+                        child: Text(instruction, textAlign: TextAlign.center),
+                      ),
+                    ],
                   ),
                 ),
+              ),
 
-                const SizedBox(height: HubSpacing.xs),
+              const SizedBox(height: 10),
 
-                // Astrolabe Dial Canvas
-                RepaintBoundary(
+              // Bespoke Compass Dial Canvas (4 Curated Templates)
+              RepaintBoundary(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  switchInCurve: Curves.easeOutCubic,
                   child: QiblaCompassDial(
+                    key: ValueKey<QiblaCompassTemplate>(template),
                     size: diameter,
                     heading: _heading,
                     qiblahAngle: _qiblahAngle,
                     palette: palette,
+                    template: template,
                   ),
                 ),
+              ),
 
-                const SizedBox(height: HubSpacing.sm),
+              const SizedBox(height: 10),
 
-                // 2x2 Sacred Metrics Grid
-                QiblaMetricsGrid(
-                  location: location,
-                  heading: _heading,
-                  isAligned: isAligned,
-                  hasHeading: _hasData,
-                ),
+              // Compact 4-Template Switcher Strip
+              _TemplateSwitcherStrip(
+                selected: template,
+                isDark: isDark,
+                isUrdu: isUrdu,
+                onSelect: (t) {
+                  HapticFeedback.selectionClick();
+                  ref.read(qiblaCompassTemplateProvider.notifier).select(t);
+                },
+              ),
 
-                const SizedBox(height: HubSpacing.xs),
-              ],
-            ),
+              const SizedBox(height: 14),
+
+              // 2x2 Sacred Metrics Grid
+              QiblaMetricsGrid(
+                location: location,
+                heading: _heading,
+                isAligned: isAligned,
+                hasHeading: _hasData,
+              ),
+            ],
           ),
         );
       },
@@ -447,9 +522,118 @@ String _instruction(BuildContext context, QiblaAlignment alignment) {
   };
 }
 
-/// The Authentic Islamic Astrolabe Compass Dial.
-/// Combines a rich custom painted brass & emerald dial with cardinal markers
-/// and the Holy Ka'bah medallion pointer.
+class _TemplateSwitcherStrip extends StatelessWidget {
+  const _TemplateSwitcherStrip({
+    required this.selected,
+    required this.isDark,
+    required this.isUrdu,
+    required this.onSelect,
+  });
+
+  final QiblaCompassTemplate selected;
+  final bool isDark;
+  final bool isUrdu;
+  final ValueChanged<QiblaCompassTemplate> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = HubColors.accentText(isDark);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: kHubScrollPhysics,
+          padding: const EdgeInsets.symmetric(horizontal: HubSpacing.lg),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: (constraints.maxWidth - HubSpacing.lg * 2).clamp(
+                0.0,
+                double.infinity,
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < QiblaCompassTemplate.values.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  Builder(
+                    builder: (context) {
+                      final t = QiblaCompassTemplate.values[i];
+                      final isSelected = t == selected;
+                      return HubTouchFeedback(
+                        key: ValueKey('qibla_template_${t.name}'),
+                        onTap: () => onSelect(t),
+                        borderRadius: BorderRadius.circular(999),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? accent.withValues(alpha: isDark ? 0.18 : 0.11)
+                                : HubColors.surface(isDark),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: isSelected
+                                  ? accent.withValues(alpha: 0.75)
+                                  : HubColors.borderSubtle(isDark),
+                              width: isSelected ? 1.2 : 0.8,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: t.swatchColor(isDark),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: HubColors.goldAccent.withValues(
+                                      alpha: 0.65,
+                                    ),
+                                    width: 0.8,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                t.label(isUrdu: isUrdu),
+                                maxLines: 1,
+                                softWrap: false,
+                                style: TextStyle(
+                                  fontFamily: localizedFontFamily(context),
+                                  fontSize: 12,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                                  height: isUrdu ? 1.35 : 1.15,
+                                  color: isSelected
+                                      ? accent
+                                      : HubColors.textSecondary(isDark),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The Authentic Islamic Astrolabe Compass Dial supporting 4 curated templates.
 class QiblaCompassDial extends StatelessWidget {
   const QiblaCompassDial({
     super.key,
@@ -458,6 +642,7 @@ class QiblaCompassDial extends StatelessWidget {
     required this.qiblahAngle,
     required this.palette,
     this.showQiblaMarker = true,
+    this.template = QiblaCompassTemplate.astrolabe,
   });
 
   final double size;
@@ -465,54 +650,93 @@ class QiblaCompassDial extends StatelessWidget {
   final double qiblahAngle;
   final SettingsPalette palette;
   final bool showQiblaMarker;
+  final QiblaCompassTemplate template;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final alignment = QiblaAlignment.fromAngle(qiblahAngle);
     final markerAngle = -_normalizeAngle(qiblahAngle) * math.pi / 180;
-    final markerRadius = size / 2 - 16;
+    final beaconSize = (size * 0.145).clamp(32.0, 40.0);
+    final dialSize = size - beaconSize - 6;
+    final markerRadius = (dialSize / 2) + (beaconSize * 0.22);
 
-    final tickColor = isDark ? HubColors.goldSoft : HubColors.goldAccent;
-    final primaryRoseColor = isDark ? Colors.white : HubColors.sagePrimary;
+    final isDarkDial =
+        template == QiblaCompassTemplate.kiswahGold ||
+        template == QiblaCompassTemplate.madinahEmerald ||
+        isDark;
+
+    final tickColor = switch (template) {
+      QiblaCompassTemplate.kiswahGold => const Color(0xFFE5B842),
+      QiblaCompassTemplate.madinahEmerald => const Color(0xFF6EE7B7),
+      QiblaCompassTemplate.minimalist =>
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+      QiblaCompassTemplate.astrolabe =>
+        isDark ? HubColors.goldSoft : HubColors.goldAccent,
+    };
+
+    final primaryRoseColor = switch (template) {
+      QiblaCompassTemplate.kiswahGold => const Color(0xFFFDE68A),
+      QiblaCompassTemplate.madinahEmerald => const Color(0xFF34D399),
+      QiblaCompassTemplate.minimalist =>
+        isDark ? Colors.white : const Color(0xFF0F172A),
+      QiblaCompassTemplate.astrolabe =>
+        isDark ? Colors.white : HubColors.sagePrimary,
+    };
+
+    final cardinalTextColor = isDarkDial
+        ? const Color(0xFFE8EFEA)
+        : palette.title;
+    final northTextColor = switch (template) {
+      QiblaCompassTemplate.kiswahGold => const Color(0xFFF5C84C),
+      QiblaCompassTemplate.madinahEmerald => const Color(0xFF6EE7B7),
+      QiblaCompassTemplate.minimalist => HubColors.sagePrimary,
+      QiblaCompassTemplate.astrolabe => HubColors.goldAccent,
+    };
+
+    final beaconBg = switch (template) {
+      QiblaCompassTemplate.kiswahGold => const Color(0xFF17130C),
+      QiblaCompassTemplate.madinahEmerald => const Color(0xFF0B3B2E),
+      QiblaCompassTemplate.minimalist =>
+        isDark ? const Color(0xFF1E293B) : const Color(0xFF0F172A),
+      QiblaCompassTemplate.astrolabe =>
+        alignment.isAligned
+            ? HubColors.sagePrimary
+            : (isDark ? const Color(0xFF1E3830) : const Color(0xFF0F5A47)),
+    };
 
     return SizedBox.square(
       dimension: size,
       child: Stack(
         alignment: Alignment.center,
-        clipBehavior: Clip.none,
         children: [
-          // Authentic Astrolabe Graduation Rings & Rose CustomPainter
           CustomPaint(
-            size: Size.square(size),
+            size: Size.square(dialSize),
             painter: _AstrolabeCompassPainter(
               heading: heading,
               isAligned: alignment.isAligned,
               tickColor: tickColor,
               roseColor: primaryRoseColor,
               isDark: isDark,
+              template: template,
             ),
           ),
 
-          // Cardinal Point Labels (N, E, S, W) - Text widgets for accessibility & tests
           for (final cardinal in _cardinals)
             _CardinalLabel(
-              size: size,
+              size: dialSize,
               heading: heading,
               cardinal: cardinal,
-              color: cardinal.label == 'N'
-                  ? HubColors.goldAccent
-                  : palette.title,
+              color: cardinal.label == 'N' ? northTextColor : cardinalTextColor,
             ),
 
-          // Center Astrolabe Pivot / Reticle
           _AstrolabePivot(
-            size: size * 0.16,
+            size: dialSize * 0.15,
             isAligned: alignment.isAligned,
-            isDark: isDark,
+            isDark: isDarkDial,
+            accentColor: northTextColor,
           ),
 
-          // Ka'bah Medallion Beacon Pointer
           if (showQiblaMarker)
             Transform.translate(
               offset: Offset(
@@ -520,15 +744,15 @@ class QiblaCompassDial extends StatelessWidget {
                 -math.cos(markerAngle) * markerRadius,
               ),
               child: Container(
-                width: size * 0.165,
-                height: size * 0.165,
+                width: beaconSize,
+                height: beaconSize,
                 decoration: BoxDecoration(
-                  color: alignment.isAligned
-                      ? HubColors.sagePrimary
-                      : (isDark ? const Color(0xFF1E3830) : const Color(0xFF0F5A47)),
+                  color: alignment.isAligned ? HubColors.sagePrimary : beaconBg,
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: HubColors.goldAccent,
+                    color: template == QiblaCompassTemplate.minimalist
+                        ? HubColors.sagePrimary
+                        : HubColors.goldAccent,
                     width: 1.5,
                   ),
                   boxShadow: [
@@ -545,8 +769,10 @@ class QiblaCompassDial extends StatelessWidget {
                 alignment: Alignment.center,
                 child: Icon(
                   FlutterIslamicIcons.solidKaaba,
-                  color: HubColors.goldSoft,
-                  size: size * 0.08,
+                  color: template == QiblaCompassTemplate.minimalist
+                      ? Colors.white
+                      : HubColors.goldSoft,
+                  size: beaconSize * 0.48,
                 ),
               ),
             ),
@@ -616,24 +842,24 @@ class _AstrolabePivot extends StatelessWidget {
     required this.size,
     required this.isAligned,
     required this.isDark,
+    this.accentColor = HubColors.goldAccent,
   });
 
   final double size;
   final bool isAligned;
   final bool isDark;
+  final Color accentColor;
 
   @override
   Widget build(BuildContext context) {
+    final ringColor = isAligned ? HubColors.sagePrimary : accentColor;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF14241F) : const Color(0xFFF5FAF7),
         shape: BoxShape.circle,
-        border: Border.all(
-          color: isAligned ? HubColors.sagePrimary : HubColors.goldAccent,
-          width: 1.5,
-        ),
+        border: Border.all(color: ringColor, width: 1.5),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.15),
@@ -646,7 +872,7 @@ class _AstrolabePivot extends StatelessWidget {
         width: size * 0.45,
         height: size * 0.45,
         decoration: BoxDecoration(
-          color: isAligned ? HubColors.sagePrimary : HubColors.goldAccent,
+          color: ringColor,
           shape: BoxShape.circle,
         ),
       ),
@@ -654,12 +880,6 @@ class _AstrolabePivot extends StatelessWidget {
   }
 }
 
-/// Authentic Islamic Astrolabe CustomPainter.
-/// Draws:
-/// - Outer brass graduation ring with 72 ticks (30° major, 10° medium, 5° minor)
-/// - Inner ornamental concentric circles
-/// - Rotating 8-point geometric compass rose
-/// - Celestial alignment aura when aligned
 class _AstrolabeCompassPainter extends CustomPainter {
   const _AstrolabeCompassPainter({
     required this.heading,
@@ -667,6 +887,7 @@ class _AstrolabeCompassPainter extends CustomPainter {
     required this.tickColor,
     required this.roseColor,
     required this.isDark,
+    this.template = QiblaCompassTemplate.astrolabe,
   });
 
   final double heading;
@@ -674,66 +895,128 @@ class _AstrolabeCompassPainter extends CustomPainter {
   final Color tickColor;
   final Color roseColor;
   final bool isDark;
+  final QiblaCompassTemplate template;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
-    final outerRadius = size.shortestSide / 2 - 16;
-    final innerRadius = outerRadius - 16;
+    final outerRadius = size.shortestSide / 2 - 12;
+    final innerRadius = outerRadius - 14;
+    final discRadius = outerRadius + 6;
+    final discRect = Rect.fromCircle(center: center, radius: discRadius);
 
-    // 1. Subtle Background Dial Disc
-    final dialBgPaint = Paint()
-      ..color = isDark
-          ? const Color(0xFF0F1B17).withValues(alpha: 0.85)
-          : const Color(0xFFF9FCFA).withValues(alpha: 0.9)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(center, outerRadius + 8, dialBgPaint);
+    // 1. Template-Specific Dial Disc Surface
+    final dialBgPaint = Paint()..style = PaintingStyle.fill;
+    switch (template) {
+      case QiblaCompassTemplate.kiswahGold:
+        dialBgPaint.shader = const RadialGradient(
+          colors: [Color(0xFF211B11), Color(0xFF0E0C08)],
+        ).createShader(discRect);
+      case QiblaCompassTemplate.madinahEmerald:
+        dialBgPaint.shader = const RadialGradient(
+          colors: [Color(0xFF103B2E), Color(0xFF071C16)],
+        ).createShader(discRect);
+      case QiblaCompassTemplate.minimalist:
+        dialBgPaint.color = isDark
+            ? const Color(0xFF12151B)
+            : const Color(0xFFFFFFFF);
+      case QiblaCompassTemplate.astrolabe:
+        dialBgPaint.color = isDark
+            ? const Color(0xFF0F1B17).withValues(alpha: 0.9)
+            : const Color(0xFFF9FCFA);
+    }
+    canvas.drawCircle(center, discRadius, dialBgPaint);
+
+    // Subtle outer bezel border for dark/light definition
+    canvas.drawCircle(
+      center,
+      discRadius,
+      Paint()
+        ..color = tickColor.withValues(
+          alpha: template == QiblaCompassTemplate.kiswahGold ? 0.55 : 0.25,
+        )
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = template == QiblaCompassTemplate.minimalist ? 1.0 : 1.4,
+    );
 
     // 2. Alignment Aura Glow if locked onto Qibla
     if (isAligned) {
+      final glowRect = Rect.fromCircle(center: center, radius: discRadius + 6);
       final glowPaint = Paint()
-        ..color = HubColors.sagePrimary.withValues(alpha: isDark ? 0.28 : 0.18)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 14
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
-      canvas.drawCircle(center, outerRadius, glowPaint);
+        ..shader = RadialGradient(
+          colors: [
+            HubColors.sagePrimary.withValues(alpha: 0),
+            HubColors.sagePrimary.withValues(alpha: isDark ? 0.26 : 0.18),
+            HubColors.sagePrimary.withValues(alpha: 0),
+          ],
+          stops: const [0.75, 0.90, 1.0],
+        ).createShader(glowRect);
+      canvas.drawCircle(center, discRadius + 6, glowPaint);
     }
 
-    // 3. Dual Concentric Graduation Rings
+    // 3. Concentric Graduation Rings
     final rimPaint = Paint()
-      ..color = tickColor.withValues(alpha: isDark ? 0.4 : 0.35)
+      ..color = tickColor.withValues(alpha: 0.35)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
+      ..strokeWidth = 0.9;
     canvas.drawCircle(center, outerRadius, rimPaint);
-    canvas.drawCircle(center, innerRadius, rimPaint);
+    if (template != QiblaCompassTemplate.minimalist) {
+      canvas.drawCircle(center, innerRadius, rimPaint);
+    }
 
-    // 4. Subtle Inner Astrolabe Inlay Ring
-    final inlayPaint = Paint()
-      ..color = isDark
-          ? Colors.white.withValues(alpha: 0.04)
-          : Colors.black.withValues(alpha: 0.03)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.8;
-    canvas.drawCircle(center, outerRadius * 0.58, inlayPaint);
+    // 4. Kiswah / Madinah subtle 8-point Rub el Hizb geometric inlay
+    if (template == QiblaCompassTemplate.kiswahGold ||
+        template == QiblaCompassTemplate.madinahEmerald) {
+      final inlayR = outerRadius * 0.56;
+      final half = inlayR * 0.7071;
+      final sq = Rect.fromCenter(
+        center: center,
+        width: half * 2,
+        height: half * 2,
+      );
+      final inlayPaint = Paint()
+        ..color = tickColor.withValues(alpha: 0.14)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.9;
+      canvas.drawRect(sq, inlayPaint);
+      canvas.save();
+      canvas.translate(center.dx, center.dy);
+      canvas.rotate(math.pi / 4);
+      canvas.drawRect(
+        Rect.fromCenter(center: Offset.zero, width: half * 2, height: half * 2),
+        inlayPaint,
+      );
+      canvas.restore();
+    } else {
+      final inlayPaint = Paint()
+        ..color = (isDark ? Colors.white : Colors.black).withValues(alpha: 0.05)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8;
+      canvas.drawCircle(center, outerRadius * 0.56, inlayPaint);
+    }
 
-    // 5. 72 Graduation Ticks (Degrees relative to device)
-    final tickPaint = Paint()
-      ..color = tickColor
-      ..strokeCap = StrokeCap.round;
+    // 5. Graduation Ticks
+    final tickPaint = Paint()..strokeCap = StrokeCap.round;
+    final tickCount = template == QiblaCompassTemplate.minimalist ? 36 : 72;
+    final stepDeg = 360 / tickCount;
 
-    for (var i = 0; i < 72; i++) {
-      final deg = i * 5;
+    for (var i = 0; i < tickCount; i++) {
+      final deg = i * stepDeg;
       final rad = deg * math.pi / 180;
-      final isMajor = i % 6 == 0; // Every 30 degrees
-      final isMedium = i % 2 == 0; // Every 10 degrees
+      final isMajor = template == QiblaCompassTemplate.minimalist
+          ? i % 3 == 0
+          : i % 6 == 0;
+      final isMedium = template == QiblaCompassTemplate.minimalist
+          ? false
+          : i % 2 == 0;
 
-      final tickLen = isMajor ? 13.0 : (isMedium ? 8.5 : 5.0);
-      tickPaint.strokeWidth = isMajor ? 2.0 : (isMedium ? 1.2 : 0.8);
+      final tickLen = isMajor ? 11.5 : (isMedium ? 7.5 : 4.5);
+      tickPaint.strokeWidth = isMajor ? 1.8 : (isMedium ? 1.1 : 0.75);
       tickPaint.color = isMajor
           ? tickColor
           : (isMedium
-              ? tickColor.withValues(alpha: 0.75)
-              : tickColor.withValues(alpha: 0.4));
+                ? tickColor.withValues(alpha: 0.7)
+                : tickColor.withValues(alpha: 0.35));
 
       final outer = Offset(
         center.dx + math.sin(rad) * outerRadius,
@@ -746,37 +1029,69 @@ class _AstrolabeCompassPainter extends CustomPainter {
       canvas.drawLine(inner, outer, tickPaint);
     }
 
-    // 6. Rotating 8-Point Geometric Compass Rose
-    // Heading rotates the rose so North aligns with actual magnetic North
+    // 6. Rotating Compass Rose or Swiss Razor Needle
     final roseAngle = -heading * math.pi / 180;
     canvas.save();
     canvas.translate(center.dx, center.dy);
     canvas.rotate(roseAngle);
 
-    final roseRadius = outerRadius * 0.52;
-    _drawCompassRose(canvas, roseRadius);
+    final roseRadius = outerRadius * 0.50;
+    if (template == QiblaCompassTemplate.minimalist) {
+      _drawMinimalistNeedle(canvas, roseRadius);
+    } else {
+      _drawCompassRose(canvas, roseRadius);
+    }
 
     canvas.restore();
   }
 
+  void _drawMinimalistNeedle(Canvas canvas, double radius) {
+    final northPath = Path()
+      ..moveTo(0, -radius * 1.05)
+      ..lineTo(5.5, 0)
+      ..lineTo(-5.5, 0)
+      ..close();
+    canvas.drawPath(
+      northPath,
+      Paint()
+        ..color = HubColors.sagePrimary
+        ..style = PaintingStyle.fill,
+    );
+
+    final southPath = Path()
+      ..moveTo(0, radius * 0.88)
+      ..lineTo(4.5, 0)
+      ..lineTo(-4.5, 0)
+      ..close();
+    canvas.drawPath(
+      southPath,
+      Paint()
+        ..color = roseColor.withValues(alpha: 0.35)
+        ..style = PaintingStyle.fill,
+    );
+  }
+
   void _drawCompassRose(Canvas canvas, double radius) {
-    // 8 points: 4 cardinal (longer), 4 ordinal (shorter)
     final cardinalLen = radius;
     final ordinalLen = radius * 0.65;
     final width = radius * 0.16;
 
+    final northColor = template == QiblaCompassTemplate.madinahEmerald
+        ? const Color(0xFF6EE7B7)
+        : HubColors.goldAccent;
+
     final northPaint = Paint()
-      ..color = HubColors.goldAccent
+      ..color = northColor
       ..style = PaintingStyle.fill;
     final northShadowPaint = Paint()
-      ..color = HubColors.goldSoft.withValues(alpha: 0.7)
+      ..color = northColor.withValues(alpha: 0.65)
       ..style = PaintingStyle.fill;
 
     final bodyPaint = Paint()
-      ..color = roseColor.withValues(alpha: isDark ? 0.75 : 0.5)
+      ..color = roseColor.withValues(alpha: 0.72)
       ..style = PaintingStyle.fill;
     final bodyShadowPaint = Paint()
-      ..color = roseColor.withValues(alpha: isDark ? 0.35 : 0.2)
+      ..color = roseColor.withValues(alpha: 0.32)
       ..style = PaintingStyle.fill;
 
     for (var i = 0; i < 8; i++) {
@@ -787,7 +1102,6 @@ class _AstrolabeCompassPainter extends CustomPainter {
       final pPaint = isNorth ? northPaint : bodyPaint;
       final sPaint = isNorth ? northShadowPaint : bodyShadowPaint;
 
-      // Draw two-toned faceted needle point
       final leftFacet = Path()
         ..moveTo(0, 0)
         ..lineTo(-width * 0.5, 0)
@@ -802,7 +1116,7 @@ class _AstrolabeCompassPainter extends CustomPainter {
         ..close();
       canvas.drawPath(rightFacet, sPaint);
 
-      canvas.rotate(math.pi / 4); // 45 degrees
+      canvas.rotate(math.pi / 4);
     }
   }
 
@@ -812,7 +1126,8 @@ class _AstrolabeCompassPainter extends CustomPainter {
       oldDelegate.isAligned != isAligned ||
       oldDelegate.tickColor != tickColor ||
       oldDelegate.roseColor != roseColor ||
-      oldDelegate.isDark != isDark;
+      oldDelegate.isDark != isDark ||
+      oldDelegate.template != template;
 }
 
 double _normalizeAngle(double angle) => ((angle % 360) + 360) % 360;

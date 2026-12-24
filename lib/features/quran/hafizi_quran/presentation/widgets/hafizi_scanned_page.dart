@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:muslim_hub/features/quran/hafizi_quran/data/hafizi_page_cache_manager.dart';
 import 'package:muslim_hub/features/quran/hafizi_quran/application/hafizi_page_theme.dart';
 
@@ -195,7 +196,7 @@ class _HafiziScannedPageState extends State<HafiziScannedPage> {
               fontSize: 13,
               fontWeight: FontWeight.w500,
               color: colors.text.withValues(alpha: 0.65),
-              fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+              fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
             ),
           ),
         ],
@@ -228,7 +229,7 @@ class _HafiziScannedPageState extends State<HafiziScannedPage> {
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
                 color: colors.text,
-                fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+                fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
               ),
             ),
             const SizedBox(height: 6),
@@ -240,7 +241,7 @@ class _HafiziScannedPageState extends State<HafiziScannedPage> {
               style: TextStyle(
                 fontSize: 12,
                 color: colors.text.withValues(alpha: 0.6),
-                fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+                fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
               ),
             ),
             const SizedBox(height: 16),
@@ -252,7 +253,7 @@ class _HafiziScannedPageState extends State<HafiziScannedPage> {
                 style: TextStyle(
                   color: colors.accent,
                   fontWeight: FontWeight.w600,
-                  fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+                  fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
                 ),
               ),
               style: OutlinedButton.styleFrom(

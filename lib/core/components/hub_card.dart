@@ -35,8 +35,8 @@ class HubCard extends StatelessWidget {
             : HubColors.surface(isDark));
 
     final border = Border.all(
-      color: borderColor ?? HubColors.border(isDark),
-      width: 0.8,
+      color: borderColor ?? HubColors.borderSubtle(isDark),
+      width: 1.0,
     );
 
     final radius = BorderRadius.circular(borderRadius);
@@ -47,15 +47,6 @@ class HubCard extends StatelessWidget {
         color: bg,
         borderRadius: radius,
         border: border,
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.03),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
       ),
       child: child,
     );

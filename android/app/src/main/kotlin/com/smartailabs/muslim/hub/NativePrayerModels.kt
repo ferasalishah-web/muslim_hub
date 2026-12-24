@@ -53,6 +53,12 @@ data class NativePrayerConfig(
     val rules: Map<String, PrayerAlertRule>,
     val mutedUntilPrayerKey: String,
     val mutedUntilMillis: Long,
+    val fajrOffset: Int = 0,
+    val sunriseOffset: Int = 0,
+    val dhuhrOffset: Int = 0,
+    val asrOffset: Int = 0,
+    val maghribOffset: Int = 0,
+    val ishaOffset: Int = 0,
 ) {
     fun ruleFor(key: String): PrayerAlertRule {
         val defSound = when (key) {
@@ -71,6 +77,16 @@ data class NativePrayerConfig(
         val cleanCountry = country.trim()
         return when {
             cleanCity.isNotEmpty() && cleanCountry.isNotEmpty() -> "$cleanCity, $cleanCountry"
+            cleanCity.isNotEmpty() -> cleanCity
+            cleanCountry.isNotEmpty() -> cleanCountry
+            else -> ""
+        }
+    }
+
+    fun shortLocationLabel(): String {
+        val cleanCity = city.trim()
+        val cleanCountry = country.trim()
+        return when {
             cleanCity.isNotEmpty() -> cleanCity
             cleanCountry.isNotEmpty() -> cleanCountry
             else -> ""
@@ -98,6 +114,12 @@ data class NativePrayerConfig(
         put("showOngoingNotification", showOngoingNotification)
         put("mutedUntilPrayerKey", mutedUntilPrayerKey)
         put("mutedUntilMillis", mutedUntilMillis)
+        put("fajrOffset", fajrOffset)
+        put("sunriseOffset", sunriseOffset)
+        put("dhuhrOffset", dhuhrOffset)
+        put("asrOffset", asrOffset)
+        put("maghribOffset", maghribOffset)
+        put("ishaOffset", ishaOffset)
         val rulesObj = JSONObject()
         for ((k, v) in rules) {
             rulesObj.put(k, v.toJson())
@@ -157,6 +179,12 @@ data class NativePrayerConfig(
                 rules = rulesMap,
                 mutedUntilPrayerKey = map["mutedUntilPrayerKey"] as? String ?: "",
                 mutedUntilMillis = (map["mutedUntilMillis"] as? Number)?.toLong() ?: 0L,
+                fajrOffset = (map["fajrOffset"] as? Number)?.toInt() ?: 0,
+                sunriseOffset = (map["sunriseOffset"] as? Number)?.toInt() ?: 0,
+                dhuhrOffset = (map["dhuhrOffset"] as? Number)?.toInt() ?: 0,
+                asrOffset = (map["asrOffset"] as? Number)?.toInt() ?: 0,
+                maghribOffset = (map["maghribOffset"] as? Number)?.toInt() ?: 0,
+                ishaOffset = (map["ishaOffset"] as? Number)?.toInt() ?: 0,
             )
         }
 
@@ -185,6 +213,12 @@ data class NativePrayerConfig(
                 rules = rulesMap,
                 mutedUntilPrayerKey = obj.optString("mutedUntilPrayerKey", ""),
                 mutedUntilMillis = obj.optLong("mutedUntilMillis", 0L),
+                fajrOffset = obj.optInt("fajrOffset", 0),
+                sunriseOffset = obj.optInt("sunriseOffset", 0),
+                dhuhrOffset = obj.optInt("dhuhrOffset", 0),
+                asrOffset = obj.optInt("asrOffset", 0),
+                maghribOffset = obj.optInt("maghribOffset", 0),
+                ishaOffset = obj.optInt("ishaOffset", 0),
             )
         }
     }

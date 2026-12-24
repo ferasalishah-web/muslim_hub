@@ -1,18 +1,23 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:muslim_hub/core/components/hub_bottom_sheet.dart';
-import 'package:muslim_hub/core/components/hub_card.dart';
-import 'package:muslim_hub/core/components/hub_touch_feedback.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
 import 'package:muslim_hub/core/theme/hub_spacing.dart';
+import 'package:muslim_hub/core/typography/localized_font.dart';
+import 'package:muslim_hub/core/utils/test_environment.dart';
 
 /// Modal bottom sheet guiding the user through the Figure-8 magnetometer calibration.
 class QiblaCalibrationSheet extends StatefulWidget {
   const QiblaCalibrationSheet({super.key});
 
   static Future<void> show(BuildContext context) {
+    final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
     return HubBottomSheet.show<void>(
       context: context,
+      title: isUrdu ? 'کمپاس سینسر کیلیبریٹ کریں' : 'Calibrate Compass Sensor',
+      subtitle: isUrdu
+          ? 'اپنے فون کو ہموار 8 کی شکل میں گھمائیں'
+          : 'Wave your device in a smooth figure-8 motion',
       child: const QiblaCalibrationSheet(),
     );
   }
@@ -31,7 +36,8 @@ class _QiblaCalibrationSheetState extends State<QiblaCalibrationSheet>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 3200),
-    )..repeat();
+    );
+    if (!isTestBinding) _controller.repeat();
   }
 
   @override
@@ -43,75 +49,68 @@ class _QiblaCalibrationSheetState extends State<QiblaCalibrationSheet>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textPrimary = HubColors.textPrimary(isDark);
-    final textSecondary = HubColors.textSecondary(isDark);
+    final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         HubSpacing.lg,
-        HubSpacing.sm,
+        HubSpacing.md,
         HubSpacing.lg,
-        HubSpacing.lg,
+        HubSpacing.xl,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Title
-          Text(
-            'Calibrate Compass Sensor',
-            style: TextStyle(
-              color: textPrimary,
-              fontFamily: 'Urbanist',
-              fontWeight: FontWeight.w700,
-              fontSize: 18,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Wave your device in a smooth figure-8 motion',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: textSecondary,
-              fontFamily: 'Urbanist',
-              fontSize: 13,
-            ),
-          ),
-          const SizedBox(height: HubSpacing.lg),
-
           // Animated Figure-8 Graphic
-          SizedBox(
-            width: 220,
-            height: 110,
-            child: AnimatedBuilder(
-              animation: _controller,
-              builder: (context, child) {
-                return CustomPaint(
-                  painter: _Figure8Painter(
-                    progress: _controller.value,
-                    isDark: isDark,
-                  ),
-                );
-              },
+          Center(
+            child: SizedBox(
+              width: 220,
+              height: 110,
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (context, child) {
+                  return CustomPaint(
+                    painter: _Figure8Painter(
+                      progress: _controller.value,
+                      isDark: isDark,
+                    ),
+                  );
+                },
+              ),
             ),
           ),
-          const SizedBox(height: HubSpacing.lg),
+          const SizedBox(height: HubSpacing.md),
 
-          // Pro-tips card (reusing HubCard)
-          HubCard(
-            isElevated: true,
-            borderRadius: HubSpacing.radiusMd,
-            padding: HubSpacing.cardPadding,
+          // Warm Parchment Pro-Tips Card
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? const Color(0xFF221F1A)
+                  : const Color(0xFFF5EFE4),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: HubColors.goldAccent.withValues(
+                  alpha: isDark ? 0.24 : 0.20,
+                ),
+              ),
+            ),
             child: Column(
               children: [
                 _TipRow(
                   icon: Icons.shield_outlined,
-                  text: 'Keep away from laptops, metallic cases, or magnets.',
+                  text: isUrdu
+                      ? 'لیپ ٹاپ، دھاتی کور اور مقناطیس سے دور رکھیں۔'
+                      : 'Keep away from laptops, metallic cases, or magnets.',
                   isDark: isDark,
                 ),
                 const SizedBox(height: HubSpacing.xs),
                 _TipRow(
                   icon: Icons.screen_rotation_outlined,
-                  text: 'Rotate across all 3 axes for full magnetometer lock.',
+                  text: isUrdu
+                      ? 'درست قبلہ سمت کے لیے فون کو تینوں زاویوں میں گھمائیں۔'
+                      : 'Rotate across all 3 axes for full magnetometer lock.',
                   isDark: isDark,
                 ),
               ],
@@ -119,35 +118,9 @@ class _QiblaCalibrationSheetState extends State<QiblaCalibrationSheet>
           ),
           const SizedBox(height: HubSpacing.lg),
 
-          // Done button
-          HubTouchFeedback(
+          HubSheetPrimaryButton(
+            label: isUrdu ? 'کیلیبریشن مکمل' : 'Calibration Done',
             onTap: () => Navigator.of(context).pop(),
-            borderRadius: BorderRadius.circular(HubSpacing.radiusMd),
-            child: Container(
-              width: double.infinity,
-              height: 46,
-              decoration: BoxDecoration(
-                color: HubColors.sagePrimary,
-                borderRadius: BorderRadius.circular(HubSpacing.radiusMd),
-                boxShadow: [
-                  BoxShadow(
-                    color: HubColors.sagePrimary.withValues(alpha: 0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              alignment: Alignment.center,
-              child: const Text(
-                'Calibration Done',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontFamily: 'Urbanist',
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
           ),
         ],
       ),
@@ -168,25 +141,27 @@ class _TipRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
-          icon,
-          size: 16,
-          color: HubColors.goldAccent,
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Icon(
+            icon,
+            size: 16,
+            color: HubColors.goldAccent,
+          ),
         ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             text,
             style: TextStyle(
-              color: isDark
-                  ? HubColors.darkTextSecondary
-                  : HubColors.lightTextSecondary,
-              fontFamily: 'Urbanist',
+              color: HubColors.textSecondary(isDark),
+              fontFamily: localizedFontFamily(context),
               fontSize: 12.5,
-              height: 1.3,
+              height: isUrdu ? 1.5 : 1.35,
             ),
           ),
         ),
@@ -196,7 +171,7 @@ class _TipRow extends StatelessWidget {
 }
 
 /// CustomPainter that renders the Lemniscate of Bernoulli (Figure-8)
-/// along with an orbiting gold/emerald beacon showing the motion trajectory.
+/// along with an orbiting gold beacon showing the motion trajectory.
 class _Figure8Painter extends CustomPainter {
   const _Figure8Painter({
     required this.progress,
@@ -211,7 +186,6 @@ class _Figure8Painter extends CustomPainter {
     final center = size.center(Offset.zero);
     final a = size.width * 0.42;
 
-    // Draw the subtle dashed/continuous figure-8 track
     final trackPath = Path();
     const steps = 120;
     for (var i = 0; i <= steps; i++) {
@@ -226,33 +200,33 @@ class _Figure8Painter extends CustomPainter {
 
     final trackPaint = Paint()
       ..color = isDark
-          ? Colors.white.withValues(alpha: 0.12)
-          : Colors.black.withValues(alpha: 0.08)
+          ? Colors.white.withValues(alpha: 0.14)
+          : Colors.black.withValues(alpha: 0.09)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.0
       ..strokeCap = StrokeCap.round;
 
     canvas.drawPath(trackPath, trackPaint);
 
-    // Orbiting particle (beacon)
     final currentT = progress * 2 * math.pi;
     final beaconPt = _lemniscatePoint(currentT, a, center);
 
-    // Glow aura around beacon
     final glowPaint = Paint()
-      ..color = HubColors.goldAccent.withValues(alpha: 0.3)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
-    canvas.drawCircle(beaconPt, 9, glowPaint);
+      ..shader = RadialGradient(
+        colors: [
+          HubColors.goldAccent.withValues(alpha: 0.42),
+          HubColors.goldAccent.withValues(alpha: 0),
+        ],
+      ).createShader(Rect.fromCircle(center: beaconPt, radius: 13));
+    canvas.drawCircle(beaconPt, 13, glowPaint);
 
-    // Core beacon
     final beaconPaint = Paint()
       ..color = HubColors.goldAccent
       ..style = PaintingStyle.fill;
     canvas.drawCircle(beaconPt, 5, beaconPaint);
 
-    // Central crosshair pivot
     final pivotPaint = Paint()
-      ..color = HubColors.sagePrimary.withValues(alpha: 0.4)
+      ..color = HubColors.goldAccent.withValues(alpha: 0.35)
       ..style = PaintingStyle.fill;
     canvas.drawCircle(center, 3, pivotPaint);
   }

@@ -23,11 +23,11 @@ class LanguageFlagBadge extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final bgColor = isSelected
-        ? const Color(0xFF047857).withValues(alpha: isDark ? 0.25 : 0.12)
+        ? const Color(0xFF9A762A).withValues(alpha: isDark ? 0.25 : 0.12)
         : (isDark ? const Color(0xFF1E2824) : const Color(0xFFF1F5F3));
 
     final borderColor = isSelected
-        ? const Color(0xFF047857)
+        ? const Color(0xFF9A762A)
         : (isDark ? Colors.white12 : const Color(0xFFE2E8F0));
 
     return AnimatedContainer(
@@ -69,8 +69,8 @@ class LanguageFlagBadge extends StatelessWidget {
                           fontWeight: FontWeight.w800,
                           color: isSelected
                               ? (isDark
-                                  ? const Color(0xFF6EE7B7)
-                                  : const Color(0xFF047857))
+                                  ? const Color(0xFFE7CE8E)
+                                  : const Color(0xFF9A762A))
                               : (isDark
                                   ? Colors.white70
                                   : const Color(0xFF475569)),

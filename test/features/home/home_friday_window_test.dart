@@ -47,19 +47,29 @@ void main() {
       expect(events.any((e) => e.event == HomeEvent.friday), isFalse);
     });
 
-    test('Eid al-Fitr (1 Shawwal) is strictly 24 hours', () {
+    test('Eid al-Fitr spans 1-3 Shawwal and ends on 4 Shawwal', () {
       final tuesday = DateTime(2026, 3, 20, 10, 0);
-      final eidFitr = HijriCalendar()
+      final eidFitrDay1 = HijriCalendar()
         ..hYear = 1447
         ..hMonth = 10
         ..hDay = 1;
+      final eidFitrDay3 = HijriCalendar()
+        ..hYear = 1447
+        ..hMonth = 10
+        ..hDay = 3;
       final dayAfterEid = HijriCalendar()
         ..hYear = 1447
         ..hMonth = 10
-        ..hDay = 2;
+        ..hDay = 4;
 
       expect(
-        homeEventsOn(tuesday, eidFitr, {}).any((e) => e.event == HomeEvent.eid),
+        homeEventsOn(tuesday, eidFitrDay1, {})
+            .any((e) => e.event == HomeEvent.eid),
+        isTrue,
+      );
+      expect(
+        homeEventsOn(tuesday, eidFitrDay3, {})
+            .any((e) => e.event == HomeEvent.eid),
         isTrue,
       );
       expect(
@@ -69,19 +79,28 @@ void main() {
       );
     });
 
-    test('Eid al-Adha (10 Dhul Hijjah) is strictly 24 hours', () {
+    test('Eid al-Adha spans 10-13 Dhul Hijjah and ends on 14 Dhul Hijjah', () {
       final tuesday = DateTime(2026, 5, 27, 10, 0);
-      final eidAdha = HijriCalendar()
+      final eidAdhaDay1 = HijriCalendar()
         ..hYear = 1447
         ..hMonth = 12
         ..hDay = 10;
+      final eidAdhaDay4 = HijriCalendar()
+        ..hYear = 1447
+        ..hMonth = 12
+        ..hDay = 13;
       final dayAfterEid = HijriCalendar()
         ..hYear = 1447
         ..hMonth = 12
-        ..hDay = 11;
+        ..hDay = 14;
 
       expect(
-        homeEventsOn(tuesday, eidAdha, {})
+        homeEventsOn(tuesday, eidAdhaDay1, {})
+            .any((e) => e.event == HomeEvent.eid),
+        isTrue,
+      );
+      expect(
+        homeEventsOn(tuesday, eidAdhaDay4, {})
             .any((e) => e.event == HomeEvent.eid),
         isTrue,
       );

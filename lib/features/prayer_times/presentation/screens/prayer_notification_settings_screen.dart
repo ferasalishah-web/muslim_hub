@@ -5,15 +5,15 @@ import 'package:muslim_hub/core/components/hub_badge.dart';
 import 'package:muslim_hub/core/components/hub_card.dart';
 import 'package:muslim_hub/core/components/hub_toast.dart';
 import 'package:muslim_hub/core/components/motion/hub_staggered_entrance.dart';
-import 'package:muslim_hub/core/navigation/analytics_screen_names.dart';
-import 'package:muslim_hub/core/navigation/hub_page_route.dart';
 import 'package:muslim_hub/core/theme/hub_physics.dart';
+import 'package:muslim_hub/core/theme/hub_spacing.dart';
 import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:muslim_hub/features/home/application/home_logic.dart';
 import 'package:muslim_hub/features/home/application/home_provider.dart';
 import 'package:muslim_hub/features/prayer_times/application/prayer_times_settings.dart';
 import 'package:muslim_hub/features/prayer_times/presentation/screens/notification_sound_screen.dart';
 import 'package:muslim_hub/features/prayer_times/presentation/widgets/adhan_status_hero_card.dart';
+import 'package:muslim_hub/features/prayer_times/presentation/widgets/prayer_notification_sheet.dart';
 import 'package:muslim_hub/features/prayer_times/presentation/widgets/prayer_notification_shared_cards.dart';
 import 'package:muslim_hub/features/quran/application/quran_audio_controller.dart';
 import 'package:muslim_hub/features/quran/presentation/widgets/quran_player_layout.dart';
@@ -131,11 +131,11 @@ class PrayerNotificationSettingsScreen extends ConsumerWidget {
               onTap: () => showNotificationTimingScreen(context),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: HubSpacing.sectionGap),
           HubStaggeredEntrance(
             index: 3,
             child: PrayerNotificationSectionHeader(
-              title: context.loc.prayerAndFastingReminders,
+              title: isUrdu ? 'نماز کی اطلاعات' : 'Prayer Alerts',
               palette: palette,
               badgeLabel: isUrdu
                   ? '$enabledCount/${_keys.length} فعال'
@@ -145,7 +145,7 @@ class PrayerNotificationSettingsScreen extends ConsumerWidget {
                   : HubBadgeType.neutral,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: HubSpacing.sectionHeaderGap),
           for (var i = 0; i < _keys.length; i++)
             HubStaggeredEntrance(
               index: (4 + i).clamp(0, 7),
@@ -186,12 +186,12 @@ class PrayerNotificationSettingsScreen extends ConsumerWidget {
                 ),
               ),
             ),
-          const SizedBox(height: 10),
+          const SizedBox(height: HubSpacing.md),
           PrayerNotificationSectionHeader(
-            title: isUrdu ? 'جانچ اور حفاظتی نظام' : 'Diagnostics & Live Tools',
+            title: isUrdu ? 'لائیو ٹولز' : 'Live Tools',
             palette: palette,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: HubSpacing.sectionHeaderGap),
           PrayerTestAdhanCountdownCard(
             prayerKey: nextKey,
             prayerName: nextName,
@@ -225,17 +225,7 @@ void showPrayerNotificationEditorScreen(
   PrayerNotifKey key,
   String prayerName,
 ) {
-  Navigator.of(context).push(
-    HubPageRoute<void>(
-      settings: const RouteSettings(
-        name: AnalyticsScreenNames.prayerNotificationEditor,
-      ),
-      builder: (context) => PrayerNotificationEditorScreen(
-        prayerKey: key,
-        prayerName: prayerName,
-      ),
-    ),
-  );
+  showPrayerNotificationSheet(context, key, prayerName);
 }
 
 class PrayerNotificationEditorScreen extends ConsumerWidget {
@@ -371,14 +361,7 @@ void showNotificationSoundOptionsScreen(
 }
 
 void showNotificationTimingScreen(BuildContext context) {
-  Navigator.of(context).push(
-    HubPageRoute<void>(
-      settings: const RouteSettings(
-        name: AnalyticsScreenNames.notificationTiming,
-      ),
-      builder: (context) => const NotificationTimingScreen(),
-    ),
-  );
+  showNotificationTimingSheet(context);
 }
 
 class NotificationTimingScreen extends ConsumerWidget {

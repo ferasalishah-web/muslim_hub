@@ -118,6 +118,15 @@ object OfflinePrayerFormatter {
         }
     }
 
+    fun formatHijriCompact(info: HijriInfo, language: String): String {
+        val idx = (info.month1Based - 1).coerceIn(0, 11)
+        return if (language == "ur") {
+            "${info.day} ${HIJRI_MONTHS_UR[idx]}"
+        } else {
+            "${info.day} ${HIJRI_MONTHS_EN[idx]}"
+        }
+    }
+
     fun formatTime(epochMillis: Long, is24Hour: Boolean): String {
         val pattern = if (is24Hour) "HH:mm" else "h:mm a"
         val fmt = SimpleDateFormat(pattern, Locale.ENGLISH)

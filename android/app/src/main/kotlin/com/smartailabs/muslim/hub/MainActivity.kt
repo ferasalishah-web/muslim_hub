@@ -6,6 +6,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.SoundPool
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -23,7 +25,26 @@ import java.util.concurrent.Executors
 class MainActivity : AudioServiceActivity() {
     private val BATTERY_CHANNEL = "com.smartailabs.muslim.hub/battery_optimization"
     private val ADHAN_CHANNEL = "com.smartailabs.muslim.hub/adhan_alarms"
+    private val SFX_CHANNEL = "com.smartailabs.muslim.hub/sfx"
     private val adhanHealthExecutor = Executors.newSingleThreadExecutor()
+    private var sfxPool: SoundPool? = null
+    private var pageFlipSoundId: Int = 0
+    @Volatile
+    private var pageFlipLoaded: Boolean = false
+
+    companion object {
+        @Volatile
+        private var activeAdhanChannel: MethodChannel? = null
+
+        fun notifyAmalUpdated() {
+            val channel = activeAdhanChannel ?: return
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                try {
+                    channel.invokeMethod("onNativeAmalUpdated", null)
+                } catch (_: Exception) {}
+            }
+        }
+    }
 
     // SHA-256 fingerprint of the authentic Smart AI Labs release signing key
     private val OFFICIAL_RELEASE_SIGNATURE =
@@ -31,6 +52,9 @@ class MainActivity : AudioServiceActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
         super.onCreate(savedInstanceState)
         enforceSecurityChecks()
         triggerOfflineScheduleHealthCheck()
@@ -98,6 +122,20 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SFX_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "preloadPageFlip" -> {
+                    preloadPageFlipSound()
+                    result.success(true)
+                }
+                "playPageFlip" -> {
+                    playPageFlipSound()
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, BATTERY_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -390,9 +428,18 @@ class MainActivity : AudioServiceActivity() {
                         result.error("ADHAN_TEST_ERROR", e.localizedMessage, null)
                     }
                 }
+                "refreshPrayerNotification" -> {
+                    adhanHealthExecutor.execute {
+                        try {
+                            PrayerCountdownNotifier.update(applicationContext)
+                        } catch (_: Exception) {}
+                    }
+                    result.success(true)
+                }
                 else -> result.notImplemented()
             }
         }
+        activeAdhanChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ADHAN_CHANNEL)
     }
 
     private fun isBatteryUnrestricted(): Boolean {
@@ -478,5 +525,51 @@ class MainActivity : AudioServiceActivity() {
             } catch (_: Exception) {}
         }
         openAppDetailsSafely(result)
+    }
+
+    private fun preloadPageFlipSound() {
+        if (sfxPool != null && pageFlipSoundId != 0) return
+        try {
+            val attrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            val pool = SoundPool.Builder()
+                .setMaxStreams(3)
+                .setAudioAttributes(attrs)
+                .build()
+            pool.setOnLoadCompleteListener { _, sampleId, status ->
+                if (status == 0 && sampleId == pageFlipSoundId) {
+                    pageFlipLoaded = true
+                }
+            }
+            val afd = assets.openFd("flutter_assets/assets/sounds/page_flip.wav")
+            pageFlipSoundId = pool.load(afd, 1)
+            afd.close()
+            sfxPool = pool
+        } catch (_: Exception) {
+            pageFlipLoaded = false
+        }
+    }
+
+    private fun playPageFlipSound() {
+        val pool = sfxPool
+        if (pool == null || pageFlipSoundId == 0) {
+            preloadPageFlipSound()
+            return
+        }
+        if (pageFlipLoaded) {
+            pool.play(pageFlipSoundId, 0.95f, 0.95f, 1, 0, 1.0f)
+        }
+    }
+
+    override fun onDestroy() {
+        try {
+            sfxPool?.release()
+        } catch (_: Exception) {}
+        sfxPool = null
+        pageFlipSoundId = 0
+        pageFlipLoaded = false
+        super.onDestroy()
     }
 }

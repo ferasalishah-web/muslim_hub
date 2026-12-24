@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:muslim_hub/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:muslim_hub/data/models/dua_item.dart';
 import 'package:muslim_hub/data/providers/shared_prefs_provider.dart';
@@ -31,37 +33,44 @@ void main() {
     virtueUr: 'جو شخص اسے پڑھے گا اسے کثرت سے ثواب اور مغفرت حاصل ہوگی۔',
   );
 
-  Widget createWidgetUnderTest() {
+  Widget createWidgetUnderTest({Locale locale = const Locale('en')}) {
     return ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
       ],
-      child: const MaterialApp(
-        home: DuaDetailScreen(dua: testDua),
+      child: MaterialApp(
+        locale: locale,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const DuaDetailScreen(dua: testDua),
       ),
     );
   }
 
-  testWidgets('DuaDetailScreen displays Arabic, Translations & Virtues without Tap to Count',
+  testWidgets('DuaDetailScreen enforces pure English in EN mode and pure Urdu in UR mode',
       (tester) async {
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(() => tester.view.resetPhysicalSize());
 
-    await tester.pumpWidget(createWidgetUnderTest());
+    // 1. English Mode: shows English title/translation/virtues and hides Urdu
+    await tester.pumpWidget(createWidgetUnderTest(locale: const Locale('en')));
     await tester.pumpAndSettle();
 
-    // Check title and reference
     expect(find.text('Morning Dhikr of Tawhid'), findsWidgets);
+    expect(find.text('صبح کا ذکر توحید'), findsNothing);
     expect(find.textContaining('Sahih al-Bukhari: 6403'), findsWidgets);
 
-    // Check Arabic calligraphy is present
     expect(
       find.text('لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ'),
       findsOneWidget,
     );
 
-    // Check English & Urdu translations
     expect(
       find.text(
           'None has the right to be worshipped except Allah alone, with no partner.'),
@@ -69,19 +78,42 @@ void main() {
     );
     expect(
       find.text('اللہ کے سوا کوئی معبود نہیں، وہ اکیلا ہے، اس کا کوئی شریک نہیں۔'),
-      findsOneWidget,
+      findsNothing,
     );
 
-    // Check Virtues card
     expect(find.text('Virtues & Significance'), findsOneWidget);
     expect(
       find.text('Whoever recites this gets abundant rewards and forgiveness.'),
       findsOneWidget,
     );
+    expect(
+      find.text('جو شخص اسے پڑھے گا اسے کثرت سے ثواب اور مغفرت حاصل ہوگی۔'),
+      findsNothing,
+    );
 
-    // Tap to Count is removed from DuaDetailScreen
     expect(find.byType(DuaTasbihCounter), findsNothing);
     expect(find.text('Tap to Count'), findsNothing);
+
+    // 2. Urdu Mode: shows Urdu title/translation/virtues and hides English
+    await tester.pumpWidget(createWidgetUnderTest(locale: const Locale('ur')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('صبح کا ذکر توحید'), findsWidgets);
+    expect(find.text('Morning Dhikr of Tawhid'), findsNothing);
+    expect(
+      find.text('اللہ کے سوا کوئی معبود نہیں، وہ اکیلا ہے، اس کا کوئی شریک نہیں۔'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+          'None has the right to be worshipped except Allah alone, with no partner.'),
+      findsNothing,
+    );
+    expect(find.text('فضیلت و فوائد'), findsOneWidget);
+    expect(
+      find.text('جو شخص اسے پڑھے گا اسے کثرت سے ثواب اور مغفرت حاصل ہوگی۔'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Tapping DuaTasbihCounter increments count and triggers goal completion state',

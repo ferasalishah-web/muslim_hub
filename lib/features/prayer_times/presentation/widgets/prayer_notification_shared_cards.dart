@@ -126,7 +126,7 @@ class PrayerBackgroundReliabilityCard extends ConsumerWidget {
       trailing: reliability.allCorePassed
           ? const PhosphorIcon(
               PhosphorIcons.checkCircle,
-              color: Color(0xFF047857),
+              color: Color(0xFF9A762A),
               size: 20,
             )
           : Row(

@@ -1,6 +1,7 @@
 // ignore_for_file: constant_identifier_names
 
 import 'dart:convert';
+import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart' as intl;
@@ -186,11 +187,17 @@ class PrayerTimesSettingsNotifier extends Notifier<PrayerTimesSettings> {
   }
 
   void setAsrCalculationMethod(AsrCalculationMethod asrCalculationMethod) {
-    state = state.copyWith(asrCalculationMethod: asrCalculationMethod);
+    state = state.copyWith(
+      asrCalculationMethod: asrCalculationMethod,
+      userOverrodeCalcMethod: true,
+    );
   }
 
   void setPrayerCalcMethod(PrayerCalcMethod prayerCalcMethod) {
-    state = state.copyWith(prayerCalcMethod: prayerCalcMethod);
+    state = state.copyWith(
+      prayerCalcMethod: prayerCalcMethod,
+      userOverrodeCalcMethod: true,
+    );
   }
 
   void setHighLatitudeAdjustment(HLAdjustment highLatitudeAdjustment) {
@@ -199,6 +206,66 @@ class PrayerTimesSettingsNotifier extends Notifier<PrayerTimesSettings> {
 
   void setTimeFormat(TimeFormatOption timeFormat) {
     state = state.copyWith(timeFormat: timeFormat);
+  }
+
+  void setPrayerOffset(Prayer prayer, int minutes) {
+    final clamped = minutes.clamp(-15, 15);
+    state = switch (prayer) {
+      Prayer.fajr => state.copyWith(fajrOffset: clamped),
+      Prayer.sunrise => state.copyWith(sunriseOffset: clamped),
+      Prayer.dhuhr => state.copyWith(dhuhrOffset: clamped),
+      Prayer.asr => state.copyWith(asrOffset: clamped),
+      Prayer.maghrib => state.copyWith(maghribOffset: clamped),
+      Prayer.isha => state.copyWith(ishaOffset: clamped),
+      _ => state,
+    };
+  }
+
+  void resetPrayerOffsets() {
+    state = state.copyWith(
+      fajrOffset: 0,
+      sunriseOffset: 0,
+      dhuhrOffset: 0,
+      asrOffset: 0,
+      maghribOffset: 0,
+      ishaOffset: 0,
+    );
+  }
+
+  void applyCountryDefaults(String? country, {String? countryCode}) {
+    final key = PrayerTimesSettings.normalizeCountryKey(
+      country: country,
+      countryCode: countryCode,
+    );
+    final rec = PrayerTimesSettings.recommendedDefaultsForCountry(
+      country,
+      countryCode: countryCode,
+    );
+    state = state.copyWith(
+      prayerCalcMethod: rec.method,
+      asrCalculationMethod: rec.madhab,
+      userOverrodeCalcMethod: false,
+      lastAutoSyncedCountry: key,
+    );
+  }
+
+  void syncCountryDefaultsIfNeeded({String? country, String? countryCode}) {
+    final key = PrayerTimesSettings.normalizeCountryKey(
+      country: country,
+      countryCode: countryCode,
+    );
+    if (key.isEmpty) return;
+    if (state.userOverrodeCalcMethod) return;
+    if (state.lastAutoSyncedCountry == key) return;
+    final rec = PrayerTimesSettings.recommendedDefaultsForCountry(
+      country,
+      countryCode: countryCode,
+    );
+    state = state.copyWith(
+      prayerCalcMethod: rec.method,
+      asrCalculationMethod: rec.madhab,
+      lastAutoSyncedCountry: key,
+    );
   }
 
   Future<bool> toggleNotification(PrayerNotifKey key) async {
@@ -317,6 +384,14 @@ class PrayerTimesSettings {
   final Map<PrayerNotifKey, NotificationVolumeType> notificationVolumeTypes;
   final NotificationTiming notificationTiming;
   final bool showOngoingPrayerNotification;
+  final int fajrOffset;
+  final int sunriseOffset;
+  final int dhuhrOffset;
+  final int asrOffset;
+  final int maghribOffset;
+  final int ishaOffset;
+  final bool userOverrodeCalcMethod;
+  final String lastAutoSyncedCountry;
 
   const PrayerTimesSettings({
     required this.asrCalculationMethod,
@@ -324,6 +399,14 @@ class PrayerTimesSettings {
     required this.highLatitudeAdjustment,
     this.timeFormat = TimeFormatOption.twelveHour,
     this.showOngoingPrayerNotification = true,
+    this.fajrOffset = 0,
+    this.sunriseOffset = 0,
+    this.dhuhrOffset = 0,
+    this.asrOffset = 0,
+    this.maghribOffset = 0,
+    this.ishaOffset = 0,
+    this.userOverrodeCalcMethod = false,
+    this.lastAutoSyncedCountry = '',
     this.notificationSettings = const {
       PrayerNotifKey.suhoor: true,
       PrayerNotifKey.fajr: true,
@@ -373,6 +456,14 @@ class PrayerTimesSettings {
     Map<PrayerNotifKey, NotificationVolumeType>? notificationVolumeTypes,
     NotificationTiming? notificationTiming,
     bool? showOngoingPrayerNotification,
+    int? fajrOffset,
+    int? sunriseOffset,
+    int? dhuhrOffset,
+    int? asrOffset,
+    int? maghribOffset,
+    int? ishaOffset,
+    bool? userOverrodeCalcMethod,
+    String? lastAutoSyncedCountry,
   }) {
     return PrayerTimesSettings(
       asrCalculationMethod: asrCalculationMethod ?? this.asrCalculationMethod,
@@ -387,6 +478,120 @@ class PrayerTimesSettings {
       notificationTiming: notificationTiming ?? this.notificationTiming,
       showOngoingPrayerNotification:
           showOngoingPrayerNotification ?? this.showOngoingPrayerNotification,
+      fajrOffset: fajrOffset ?? this.fajrOffset,
+      sunriseOffset: sunriseOffset ?? this.sunriseOffset,
+      dhuhrOffset: dhuhrOffset ?? this.dhuhrOffset,
+      asrOffset: asrOffset ?? this.asrOffset,
+      maghribOffset: maghribOffset ?? this.maghribOffset,
+      ishaOffset: ishaOffset ?? this.ishaOffset,
+      userOverrodeCalcMethod:
+          userOverrodeCalcMethod ?? this.userOverrodeCalcMethod,
+      lastAutoSyncedCountry:
+          lastAutoSyncedCountry ?? this.lastAutoSyncedCountry,
+    );
+  }
+
+  int offsetForPrayer(Prayer prayer) => switch (prayer) {
+    Prayer.fajr => fajrOffset,
+    Prayer.sunrise => sunriseOffset,
+    Prayer.dhuhr => dhuhrOffset,
+    Prayer.asr => asrOffset,
+    Prayer.maghrib => maghribOffset,
+    Prayer.isha => ishaOffset,
+    _ => 0,
+  };
+
+  bool get hasCustomOffsets =>
+      fajrOffset != 0 ||
+      sunriseOffset != 0 ||
+      dhuhrOffset != 0 ||
+      asrOffset != 0 ||
+      maghribOffset != 0 ||
+      ishaOffset != 0;
+
+  static String normalizeCountryKey({String? country, String? countryCode}) {
+    final code = (countryCode ?? '').trim().toUpperCase();
+    if (code.isNotEmpty) return code;
+    return (country ?? '').trim().toUpperCase();
+  }
+
+  static ({PrayerCalcMethod method, AsrCalculationMethod madhab})
+  recommendedDefaultsForCountry(String? country, {String? countryCode}) {
+    final c = (country ?? '').trim().toLowerCase();
+    final code = (countryCode ?? '').trim().toUpperCase();
+    if (const {'PK', 'IN', 'BD', 'AF'}.contains(code) ||
+        c.contains('pakistan') ||
+        c.contains('india') ||
+        c.contains('bangladesh') ||
+        c.contains('afghanistan')) {
+      return (
+        method: PrayerCalcMethod.karachi,
+        madhab: AsrCalculationMethod.hanafi,
+      );
+    }
+    if (code == 'SA' || c.contains('saudi')) {
+      return (
+        method: PrayerCalcMethod.umm_al_qura,
+        madhab: AsrCalculationMethod.others,
+      );
+    }
+    if (code == 'AE' || c.contains('united arab emirates') || c == 'uae') {
+      return (
+        method: PrayerCalcMethod.dubai,
+        madhab: AsrCalculationMethod.others,
+      );
+    }
+    if (code == 'QA' || c.contains('qatar')) {
+      return (
+        method: PrayerCalcMethod.qatar,
+        madhab: AsrCalculationMethod.others,
+      );
+    }
+    if (code == 'KW' || c.contains('kuwait')) {
+      return (
+        method: PrayerCalcMethod.kuwait,
+        madhab: AsrCalculationMethod.others,
+      );
+    }
+    if (code == 'TR' || c.contains('turkey') || c.contains('türkiye')) {
+      return (
+        method: PrayerCalcMethod.turkey,
+        madhab: AsrCalculationMethod.hanafi,
+      );
+    }
+    if (code == 'EG' || c.contains('egypt')) {
+      return (
+        method: PrayerCalcMethod.egyptian,
+        madhab: AsrCalculationMethod.others,
+      );
+    }
+    if (code == 'IR' || c.contains('iran')) {
+      return (
+        method: PrayerCalcMethod.tehran,
+        madhab: AsrCalculationMethod.others,
+      );
+    }
+    if (const {'SG', 'MY', 'ID'}.contains(code) ||
+        c.contains('singapore') ||
+        c.contains('malaysia') ||
+        c.contains('indonesia')) {
+      return (
+        method: PrayerCalcMethod.singapore,
+        madhab: AsrCalculationMethod.others,
+      );
+    }
+    if (const {'US', 'CA'}.contains(code) ||
+        c.contains('united states') ||
+        c.contains('usa') ||
+        c.contains('canada')) {
+      return (
+        method: PrayerCalcMethod.north_america,
+        madhab: AsrCalculationMethod.others,
+      );
+    }
+    return (
+      method: PrayerCalcMethod.muslim_world_league,
+      madhab: AsrCalculationMethod.others,
     );
   }
 
@@ -416,6 +621,14 @@ class PrayerTimesSettings {
       ),
       'notificationTiming': notificationTiming.name,
       'showOngoingPrayerNotification': showOngoingPrayerNotification,
+      'fajrOffset': fajrOffset,
+      'sunriseOffset': sunriseOffset,
+      'dhuhrOffset': dhuhrOffset,
+      'asrOffset': asrOffset,
+      'maghribOffset': maghribOffset,
+      'ishaOffset': ishaOffset,
+      'userOverrodeCalcMethod': userOverrodeCalcMethod,
+      'lastAutoSyncedCountry': lastAutoSyncedCountry,
     };
   }
 
@@ -462,6 +675,14 @@ class PrayerTimesSettings {
       ),
       showOngoingPrayerNotification:
           map['showOngoingPrayerNotification'] as bool? ?? true,
+      fajrOffset: (map['fajrOffset'] as num?)?.toInt() ?? 0,
+      sunriseOffset: (map['sunriseOffset'] as num?)?.toInt() ?? 0,
+      dhuhrOffset: (map['dhuhrOffset'] as num?)?.toInt() ?? 0,
+      asrOffset: (map['asrOffset'] as num?)?.toInt() ?? 0,
+      maghribOffset: (map['maghribOffset'] as num?)?.toInt() ?? 0,
+      ishaOffset: (map['ishaOffset'] as num?)?.toInt() ?? 0,
+      userOverrodeCalcMethod: map['userOverrodeCalcMethod'] as bool? ?? false,
+      lastAutoSyncedCountry: map['lastAutoSyncedCountry'] as String? ?? '',
     );
   }
 

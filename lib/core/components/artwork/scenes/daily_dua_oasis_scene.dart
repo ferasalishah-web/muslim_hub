@@ -65,11 +65,17 @@ class DailyDuaOasisScene {
     );
 
     // 4. Subtle pools of golden candlelight illuminating the sand around the lantern
+    final candleCenter = Offset(w * 0.86, h * 0.90);
+    final candleRect = Rect.fromCenter(center: candleCenter, width: 52, height: 18);
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(w * 0.86, h * 0.90), width: 44, height: 12),
+      candleRect,
       Paint()
-        ..color = gold.withValues(alpha: isDark ? 0.16 : 0.10)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+        ..shader = RadialGradient(
+          colors: [
+            gold.withValues(alpha: isDark ? 0.18 : 0.12),
+            gold.withValues(alpha: 0),
+          ],
+        ).createShader(candleRect),
     );
 
     // 5. Delicate distant crescent moon in the night sky

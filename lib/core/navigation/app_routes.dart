@@ -1,9 +1,9 @@
 import 'package:adhan/adhan.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:muslim_hub/core/navigation/analytics_screen_names.dart';
 import 'package:muslim_hub/core/navigation/hub_page_route.dart';
 import 'package:muslim_hub/data/models/quran_models.dart';
-import 'package:muslim_hub/data/models/daily_prayer.dart';
 import 'package:muslim_hub/data/models/dua_item.dart';
 import 'package:muslim_hub/data/models/user_location.dart';
 import 'package:muslim_hub/data/services/country_city_service.dart';
@@ -12,19 +12,12 @@ import 'package:muslim_hub/features/onboarding/presentation/screens/onboarding_s
 import 'package:muslim_hub/features/settings/presentation/screens/settings_screen.dart';
 import 'package:muslim_hub/features/settings/presentation/screens/language_screen.dart';
 import 'package:muslim_hub/features/settings/presentation/screens/theme_screen.dart';
-import 'package:muslim_hub/features/settings/presentation/screens/about/about_screen.dart';
-import 'package:muslim_hub/features/settings/presentation/screens/about/legal_screen.dart';
-import 'package:muslim_hub/features/settings/presentation/screens/about/licenses_screen.dart';
-import 'package:muslim_hub/features/settings/presentation/screens/about/version_screen.dart';
 import 'package:muslim_hub/features/settings/presentation/screens/developer/developer_panel_screen.dart';
 import 'package:muslim_hub/features/settings/presentation/screens/developer/developer_shared_prefs_screen.dart';
 import 'package:muslim_hub/features/prayer_times/presentation/screens/prayer_times_screen.dart';
 import 'package:muslim_hub/features/prayer_times/presentation/screens/prayer_notification_settings_screen.dart';
 import 'package:muslim_hub/features/prayer_times/presentation/screens/monthly_prayer_timetable_screen.dart';
 import 'package:muslim_hub/features/prayer_times/presentation/screens/prayer_solace_screen.dart';
-import 'package:muslim_hub/features/duas/presentation/screens/daily_prayer_screen.dart';
-import 'package:muslim_hub/features/duas/presentation/screens/prayer_category_screen.dart';
-import 'package:muslim_hub/features/duas/presentation/screens/prayer_detail_screen.dart';
 import 'package:muslim_hub/features/prayer_times/presentation/screens/location_screen.dart';
 import 'package:muslim_hub/features/prayer_times/presentation/screens/location_picker_screen.dart';
 import 'package:muslim_hub/features/prayer_times/presentation/screens/calculation_method_screen.dart';
@@ -39,6 +32,7 @@ import 'package:muslim_hub/features/amal_tracker/presentation/screens/amal_scree
 import 'package:muslim_hub/data/providers/asma_ul_husna_provider.dart';
 import 'package:muslim_hub/features/asma_ul_husna/presentation/screens/asma_ul_husna_screen.dart';
 import 'package:muslim_hub/features/asma_ul_husna/presentation/screens/asma_ul_husna_detail_screen.dart';
+import 'package:muslim_hub/features/zakat/presentation/screens/zakat_calculator_screen.dart';
 import 'package:muslim_hub/features/sacred_share_studio/presentation/screens/sacred_share_studio_screen.dart';
 import 'package:muslim_hub/features/calendar/presentation/screens/hijri_calendar_screen.dart';
 import 'package:muslim_hub/features/calendar/presentation/screens/ramadan_calendar_screen.dart';
@@ -79,21 +73,12 @@ class AppRoutes {
   static const countryPicker = '/settings/location/country';
   static const cityPicker = '/settings/location/city';
   static const theme = '/settings/theme';
-  static const about = '/about';
-  static const privacy = '/privacy';
-  static const terms = '/terms';
-  static const version = '/version';
-  static const licenses = '/licenses';
-  static const licenseDetail = '/licenses/detail';
   static const developerSharedPrefs = '/developer/shared-prefs';
   static const developerPanel = '/developer';
 
   // -- Prayer Times & Settings --
   static const prayerTimes = '/prayer-times';
   static const prayerSolace = '/prayer-times/solace';
-  static const dailyPrayer = '/daily-prayer';
-  static const prayerCategory = '/daily-prayer/category';
-  static const prayerDetail = '/daily-prayer/detail';
   static const calculationMethod = '/prayer-times/calculation-method';
   static const juristicMethod = '/prayer-times/juristic-method';
   static const highLatitudeRule = '/prayer-times/high-latitude-rule';
@@ -128,9 +113,10 @@ class AppRoutes {
   static const wuduGuide = '/wudu-guide';
   static const completeNamazGuide = '/namaz-prayer/complete-guide';
 
-  // -- Calendars & 99 Names --
+  // -- Calendars, Zakat & 99 Names --
   static const ramadanCalendar = '/ramadan-calendar';
   static const hijriCalendar = '/hijri-calendar';
+  static const zakat = '/zakat';
   static const asmaulHusna = '/asmaul-husna';
   static const asmaulHusnaDetail = '/asmaul-husna/detail';
   static const asmaUnNabi = '/asmaun-nabi';
@@ -209,7 +195,11 @@ class AppRoutes {
       case prayerSolace:
       case 'Prayer Solace Screen':
         final args = settings.arguments as PrayerSolaceArgs;
-        return _build(settings, PrayerSolaceScreen(args: args));
+        return _build(
+          settings,
+          PrayerSolaceScreen(args: args),
+          transition: HubRouteTransition.sharedAxis,
+        );
 
       case monthlyPrayerTimetable:
       case 'Monthly Prayer Schedule':
@@ -286,31 +276,6 @@ class AppRoutes {
       case AnalyticsScreenNames.prayerNotificationSettings:
         return _build(settings, const PrayerNotificationSettingsScreen());
 
-      case dailyPrayer:
-      case 'Daily Prayer Screen':
-        return _build(settings, const DailyPrayerScreen());
-
-      case prayerCategory:
-        final args = settings.arguments as Map<String, dynamic>?;
-        return _build(
-          settings,
-          PrayerCategoryScreen(
-            categoryId: args?['categoryId'] as String? ?? 'farz',
-            categoryName:
-                args?['categoryName'] as String? ?? 'Obligatory Prayers',
-          ),
-        );
-
-      case prayerDetail:
-        final args = settings.arguments as Map<String, dynamic>?;
-        if (args != null && args['prayer'] != null) {
-          return _build(
-            settings,
-            PrayerDetailScreen(prayer: args['prayer'] as DailyPrayer),
-          );
-        }
-        return _build(settings, const DailyPrayerScreen());
-
       // 6. Quran
       case quran:
       case AnalyticsScreenNames.quran:
@@ -383,6 +348,7 @@ class AppRoutes {
               initialAyahNumber: args.initialAyahNumber,
               autoPlay: args.autoPlay,
             ),
+            transition: HubRouteTransition.sharedAxis,
           );
         }
         return _build(settings, const ReadQuranHomeScreen());
@@ -465,6 +431,10 @@ class AppRoutes {
       case 'Hijri Calendar Screen':
         return _build(settings, const HijriCalendarScreen());
 
+      case zakat:
+      case 'Zakat Calculator Screen':
+        return _build(settings, const ZakatCalculatorScreen());
+
       case asmaulHusna:
       case 'Asma ul Husna Screen':
         return _build(settings, const AsmaulHusnaScreen());
@@ -495,39 +465,19 @@ class AppRoutes {
           ),
         );
 
-      // 10. Legal, About, Version & Developer
-      case about:
-      case 'About Screen':
-        return _build(settings, const AboutScreen());
-
-      case version:
-      case 'Version Screen':
-        return _build(settings, const VersionScreen());
-
-      case licenses:
-      case 'Licenses Screen':
-        return _build(settings, const LicensesScreen());
-
-      case privacy:
-      case 'Privacy Policy Screen':
-        return _build(
-          settings,
-          const LegalScreen(document: LegalDocument.privacy),
-        );
-
-      case terms:
-      case 'Terms and Conditions Screen':
-        return _build(
-          settings,
-          const LegalScreen(document: LegalDocument.terms),
-        );
-
+      // 10. Developer
       case developerPanel:
       case 'Developer Panel Screen':
+        if (kReleaseMode) {
+          return _build(settings, const AppShellScreen());
+        }
         return _build(settings, const DeveloperPanelScreen());
 
       case developerSharedPrefs:
       case 'Developer Preferences Screen':
+        if (kReleaseMode) {
+          return _build(settings, const AppShellScreen());
+        }
         return _build(settings, const DeveloperSharedPrefsScreen());
 
       // Safe fallback: gracefully loads AppShellScreen instead of crashing
@@ -536,8 +486,16 @@ class AppRoutes {
     }
   }
 
-  static Route<T> _build<T>(RouteSettings settings, Widget page) {
-    return HubPageRoute<T>(settings: settings, builder: (_) => page);
+  static Route<T> _build<T>(
+    RouteSettings settings,
+    Widget page, {
+    HubRouteTransition transition = HubRouteTransition.native,
+  }) {
+    return HubPageRoute<T>(
+      settings: settings,
+      builder: (_) => page,
+      transition: transition,
+    );
   }
 }
 

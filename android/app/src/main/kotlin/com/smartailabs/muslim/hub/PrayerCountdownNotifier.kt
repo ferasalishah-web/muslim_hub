@@ -32,6 +32,8 @@ object PrayerCountdownNotifier {
     const val NOTIFICATION_ID = 7777
     private const val CHANNEL_DASHBOARD_ID = "prayer_ongoing_dashboard_v5"
     private const val CHANNEL_PROMOTED_ID = "prayer_ongoing_promoted_v5"
+    private const val COUNTDOWN_STATE_PREFS = "muslim_hub_countdown_state"
+    private const val KEY_LAST_POSTED_BOUNDARY_MILLIS = "last_posted_next_prayer_millis"
     private const val URGENT_THRESHOLD_MS = 15 * 60_000L
     internal const val EXPIRY_GRACE_MS = 4_000L
 
@@ -188,6 +190,7 @@ object PrayerCountdownNotifier {
 
         try {
             manager.notify(NOTIFICATION_ID, notification)
+            saveLastPostedBoundaryMillis(appContext, snapshot.nextPrayerMillis)
         } catch (_: SecurityException) {
             // POST_NOTIFICATIONS denied by user
         } catch (_: Exception) {}
@@ -296,6 +299,7 @@ object PrayerCountdownNotifier {
 
     fun cancel(context: Context) {
         val appContext = context.applicationContext ?: context
+        saveLastPostedBoundaryMillis(appContext, 0L)
         PrayerCountdownForegroundService.sync(appContext, enabled = false)
         val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             ?: return
@@ -339,8 +343,8 @@ object PrayerCountdownNotifier {
         val elapsedPercent = snapshot.progressPercent
 
         // Map day into 100 units across the 5 daily prayers cleanly
-        val passedColor = Color.parseColor("#055C43")
-        val activeColor = if (isUrgent) Color.parseColor("#D97706") else Color.parseColor("#10B981")
+        val passedColor = Color.parseColor("#9A762A")
+        val activeColor = if (isUrgent) Color.parseColor("#C47D12") else Color.parseColor("#E7CE8E")
         val remainingColor = Color.parseColor("#CBD5E1")
 
         val p = elapsedPercent.coerceIn(1, 99)
@@ -383,7 +387,7 @@ object PrayerCountdownNotifier {
 
         return NotificationCompat.Builder(context, CHANNEL_PROMOTED_ID)
             .setSmallIcon(R.drawable.ic_stat_muslim_hub)
-            .setColor(if (isUrgent) Color.parseColor("#D97706") else Color.parseColor("#055C43"))
+            .setColor(if (isUrgent) Color.parseColor("#C47D12") else Color.parseColor("#9A762A"))
             .setContentTitle(title)
             .setContentText(body)
             .setSubText("$hijriStr · $locLabel")
@@ -434,19 +438,15 @@ object PrayerCountdownNotifier {
         val isUrdu = config.language == "ur"
         val elapsedBase = SystemClock.elapsedRealtime() + remainingMs
         val pct = snapshot.progressPercent
-        val hijriStr = OfflinePrayerFormatter.formatHijriShort(
-            OfflinePrayerFormatter.hijriInfoFor(now, config.hijriCorrectionDays),
-            config.language,
-        )
+        val hijriInfo = OfflinePrayerFormatter.hijriInfoFor(now, config.hijriCorrectionDays)
+        val hijriStr = OfflinePrayerFormatter.formatHijriShort(hijriInfo, config.language)
+        val hijriCompactStr = OfflinePrayerFormatter.formatHijriCompact(hijriInfo, config.language)
+        val shortLocLabel = config.shortLocationLabel().ifEmpty { locLabel }
+        val isSunriseNext = snapshot.nextPrayerKey == NativePrayerConfig.KEY_SUNRISE
 
         val accentUrgent = isUrgent || isMutedOnce
         val timerColor = context.getColor(
             if (accentUrgent) R.color.notif_amber else R.color.notif_emerald,
-        )
-        val horizonBitmap = PrayerArtworkRenderer.renderHorizonArc(
-            context = context,
-            snapshot = snapshot,
-            isUrgent = isUrgent,
         )
         val microBitmap = PrayerArtworkRenderer.renderMicroProgressStrip(
             context = context,
@@ -454,34 +454,73 @@ object PrayerCountdownNotifier {
             isUrgent = isUrgent,
         )
 
-        // ── Collapsed Card (Restrained & Unboxed on API 24-36) ──────────────────
+        val displayTitle = if (isUrdu) {
+            "\u200F$nextName · \u2066$nextTimeStr\u2069"
+        } else {
+            "$nextName · $nextTimeStr"
+        }
+        val isRamadan = hijriInfo.isRamadan
+        val isWhiteDays = hijriInfo.day in 13..15
+        val calNow = java.util.Calendar.getInstance().apply { timeInMillis = now }
+        val isJumuahWindow = calNow.get(java.util.Calendar.DAY_OF_WEEK) == java.util.Calendar.FRIDAY &&
+            (snapshot.nextPrayerKey == NativePrayerConfig.KEY_DHUHR || snapshot.nextPrayerKey == NativePrayerConfig.KEY_ASR)
+
+        val eyebrowText = when {
+            isRamadan && snapshot.nextPrayerKey == NativePrayerConfig.KEY_MAGHRIB ->
+                if (isUrdu) "\u200Fافطار · \u2066$nextTimeStr\u2069" else "Iftar · $nextTimeStr"
+            isRamadan && snapshot.nextPrayerKey == NativePrayerConfig.KEY_FAJR ->
+                if (isUrdu) "\u200Fسحری اختتام · \u2066$nextTimeStr\u2069" else "Suhoor Ends · $nextTimeStr"
+            isSunriseNext && isUrdu -> "\u200Fفجر کا اختتام · \u2066$nextTimeStr\u2069"
+            isSunriseNext -> "Fajr Ends · $nextTimeStr"
+            isUrdu -> "\u200Fاگلی نماز · \u2066$nextTimeStr\u2069"
+            else -> "Next Prayer · $nextTimeStr"
+        }
+
+        // Dynamic Sky-Mood theme for the Living Solar Horizon Arc
+        val skyThemeId = when (snapshot.nextPrayerKey) {
+            NativePrayerConfig.KEY_FAJR -> "madinahMidnight"
+            NativePrayerConfig.KEY_MAGHRIB -> "fajrRose"
+            else -> "emeraldSanctuary"
+        }
+        val horizonArcBitmap = PrayerArtworkRenderer.renderHorizonArc(
+            context = context,
+            snapshot = snapshot,
+            isUrgent = isUrgent,
+            widthPx = 780,
+            heightPx = 88,
+            themeId = skyThemeId,
+        )
+
+        // ── Collapsed Card (Native Seamless Layout, Zero Truncation) ───────────
         val collapsed = RemoteViews(context.packageName, R.layout.notif_prayer_collapsed).apply {
-            setTextViewText(R.id.collapsed_title, "$nextName · $nextTimeStr")
+            setTextViewText(R.id.collapsed_title, displayTitle)
 
             when {
                 isMutedOnce -> {
                     setViewVisibility(R.id.collapsed_badge, View.VISIBLE)
-                    setTextViewText(R.id.collapsed_badge, if (isUrdu) "خاموش" else "MUTED")
+                    setTextViewText(R.id.collapsed_badge, if (isUrdu) "خاموش" else "Muted")
                 }
                 isUrgent -> {
                     setViewVisibility(R.id.collapsed_badge, View.VISIBLE)
-                    setTextViewText(R.id.collapsed_badge, if (isUrdu) "قریب" else "SOON")
+                    setTextViewText(R.id.collapsed_badge, if (isUrdu) "قریب" else "Soon")
                 }
                 else -> setViewVisibility(R.id.collapsed_badge, View.GONE)
             }
 
             val cSubtitle = when {
                 isMutedOnce -> if (isUrdu) {
-                    "اگلی اذان خاموش • $locLabel"
+                    "اگلی اذان خاموش · $shortLocLabel"
                 } else {
-                    "Next Adhan skipped · $locLabel"
+                    "Next Adhan Muted · $shortLocLabel"
                 }
                 isUrgent -> if (isUrdu) {
-                    "نماز کا وقت قریب • $hijriStr"
+                    if (isSunriseNext) "فجر کا وقت ختم ہونے والا ہے · $hijriCompactStr"
+                    else "نماز کا وقت قریب · $hijriCompactStr"
                 } else {
-                    "Prepare for salah · $locLabel"
+                    if (isSunriseNext) "Fajr Ending Soon · $shortLocLabel"
+                    else "Prepare for Salah · $shortLocLabel"
                 }
-                else -> "$locLabel  •  $hijriStr"
+                else -> "$shortLocLabel · $hijriCompactStr"
             }
             setTextViewText(R.id.collapsed_subtitle, cSubtitle)
 
@@ -495,37 +534,49 @@ object PrayerCountdownNotifier {
             setImageViewBitmap(R.id.collapsed_micro_art, microBitmap)
         }
 
-        // ── Expanded Card (Editorial Celestial Horizon Sanctuary) ───────────────
+        // ── Expanded Card (Seamless Native Sanctuary Layout) ───────────────────
         val expanded = RemoteViews(context.packageName, R.layout.notif_prayer_expanded).apply {
             setTextViewText(R.id.expanded_location, locLabel)
             setTextViewText(R.id.expanded_hijri, hijriStr)
 
-            setTextViewText(R.id.expanded_prayer_title, "$nextName · $nextTimeStr")
+            setTextViewText(R.id.expanded_eyebrow, eyebrowText)
+            setTextViewText(R.id.expanded_prayer_title, nextName)
+
+            val arabicPrayerName = when (snapshot.nextPrayerKey) {
+                NativePrayerConfig.KEY_FAJR -> "الفَجر"
+                NativePrayerConfig.KEY_SUNRISE -> "الشُّروق"
+                NativePrayerConfig.KEY_DHUHR -> "الظُّهر"
+                NativePrayerConfig.KEY_ASR -> "العَصر"
+                NativePrayerConfig.KEY_MAGHRIB -> "المَغرب"
+                NativePrayerConfig.KEY_ISHA -> "العِشاء"
+                else -> ""
+            }
+            if (!isUrdu && arabicPrayerName.isNotEmpty()) {
+                setViewVisibility(R.id.expanded_prayer_arabic, View.VISIBLE)
+                setTextViewText(R.id.expanded_prayer_arabic, arabicPrayerName)
+            } else {
+                setViewVisibility(R.id.expanded_prayer_arabic, View.GONE)
+            }
+
             when {
                 isMutedOnce -> {
                     setViewVisibility(R.id.expanded_status_badge, View.VISIBLE)
-                    setTextViewText(R.id.expanded_status_badge, if (isUrdu) "خاموش" else "MUTED")
+                    setTextViewText(R.id.expanded_status_badge, if (isUrdu) "خاموش" else "Muted")
                 }
                 isUrgent -> {
                     setViewVisibility(R.id.expanded_status_badge, View.VISIBLE)
-                    setTextViewText(R.id.expanded_status_badge, if (isUrdu) "قریب" else "SOON")
+                    setTextViewText(R.id.expanded_status_badge, if (isUrdu) "وضو کا وقت" else "Wudu Time")
+                }
+                isJumuahWindow -> {
+                    setViewVisibility(R.id.expanded_status_badge, View.VISIBLE)
+                    setTextViewText(R.id.expanded_status_badge, if (isUrdu) "جمعہ · الکہف" else "Jumu'ah · Al-Kahf")
+                }
+                isWhiteDays -> {
+                    setViewVisibility(R.id.expanded_status_badge, View.VISIBLE)
+                    setTextViewText(R.id.expanded_status_badge, if (isUrdu) "ایامِ بیض" else "White Days")
                 }
                 else -> setViewVisibility(R.id.expanded_status_badge, View.GONE)
             }
-
-            val windowText = when {
-                isMutedOnce -> if (isUrdu) {
-                    "اذان خاموش • $prevName $prevCompactStr"
-                } else {
-                    "Adhan muted · Since $prevName $prevCompactStr"
-                }
-                else -> if (isUrdu) {
-                    "$prevName $prevCompactStr سے جاری • $pct%"
-                } else {
-                    "Since $prevName $prevCompactStr · $pct%"
-                }
-            }
-            setTextViewText(R.id.expanded_window_info, windowText)
 
             bindCountdownChronometer(
                 views = this,
@@ -537,12 +588,12 @@ object PrayerCountdownNotifier {
             setTextViewText(
                 R.id.expanded_timer_caption,
                 when {
-                    remainingMs <= 0L -> if (isUrdu) "ابھی" else "DUE NOW"
-                    else -> if (isUrdu) "باقی" else "REMAINING"
+                    remainingMs <= 0L -> if (isUrdu) "ابھی" else "Time Now"
+                    else -> if (isUrdu) "باقی" else "Remaining"
                 },
             )
 
-            setImageViewBitmap(R.id.expanded_horizon_art, horizonBitmap)
+            setImageViewBitmap(R.id.expanded_solar_bar, horizonArcBitmap)
 
             bindFivePrayerStrip(
                 context = context,
@@ -552,22 +603,93 @@ object PrayerCountdownNotifier {
                 now = now,
                 isUrgent = isUrgent,
             )
+
+            // 1-Tap "Mark Prayed ✓" for the most recent obligatory prayer
+            val loggableKey = if (snapshot.prevPrayerKey == NativePrayerConfig.KEY_SUNRISE) {
+                NativePrayerConfig.KEY_FAJR
+            } else {
+                snapshot.prevPrayerKey
+            }
+            val loggableName = OfflinePrayerFormatter.prayerName(
+                loggableKey,
+                config.language,
+                snapshot.prevPrayerMillis,
+            )
+            val alreadyLogged = NativeAmalLogger.isPrayerLoggedToday(context, loggableKey, now)
+            if (alreadyLogged) {
+                setTextViewText(
+                    R.id.expanded_prayed_btn,
+                    if (isUrdu) "✓ $loggableName ادا ہو گئی" else "✓ $loggableName Logged",
+                )
+                setTextColor(R.id.expanded_prayed_btn, context.getColor(R.color.notif_text_secondary))
+                setOnClickPendingIntent(R.id.expanded_prayed_btn, contentPendingIntent)
+            } else {
+                val markPrayedIntent = Intent(context, AdhanAlarmReceiver::class.java).apply {
+                    action = AdhanAlarmReceiver.ACTION_MARK_PRAYED
+                    putExtra(AdhanAlarmReceiver.EXTRA_PRAYER_KEY, loggableKey)
+                }
+                val markPrayedPendingIntent = PendingIntent.getBroadcast(
+                    context,
+                    NOTIFICATION_ID + 4,
+                    markPrayedIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                setTextViewText(
+                    R.id.expanded_prayed_btn,
+                    if (isUrdu) "✓ $loggableName پڑھ لی" else "✓ $loggableName Prayed",
+                )
+                setTextColor(R.id.expanded_prayed_btn, timerColor)
+                setOnClickPendingIntent(R.id.expanded_prayed_btn, markPrayedPendingIntent)
+            }
+
+            setTextViewText(
+                R.id.expanded_mute_btn,
+                if (isMutedOnce) {
+                    if (isUrdu) "بحال کریں" else "Restore"
+                } else {
+                    if (isUrdu) "خاموش" else "Mute"
+                },
+            )
+            setTextColor(
+                R.id.expanded_mute_btn,
+                if (isMutedOnce) timerColor else context.getColor(R.color.notif_text_secondary),
+            )
+            setOnClickPendingIntent(R.id.expanded_mute_btn, mutePendingIntent)
+
+            val qiblaIntent = (context.packageManager.getLaunchIntentForPackage(context.packageName)
+                ?: Intent(context, MainActivity::class.java)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                putExtra(AdhanAlertActivity.EXTRA_TARGET_ROUTE, "/qibla")
+            }
+            val qiblaPendingIntent = PendingIntent.getActivity(
+                context,
+                NOTIFICATION_ID + 3,
+                qiblaIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            setTextViewText(
+                R.id.expanded_qibla_btn,
+                if (isUrdu) "قبلہ" else "Qibla",
+            )
+            setTextColor(R.id.expanded_qibla_btn, context.getColor(R.color.notif_gold))
+            setOnClickPendingIntent(R.id.expanded_qibla_btn, qiblaPendingIntent)
         }
 
-        val fallbackTitle = "$nextName · $nextTimeStr"
-        val fallbackBody = "$locLabel · $hijriStr"
+        val fallbackTitle = displayTitle
+        val fallbackBody = "$shortLocLabel · $hijriCompactStr"
 
         val timeoutAfterMs = computeTimeoutAfterMs(remainingMs)
 
         return NotificationCompat.Builder(context, CHANNEL_DASHBOARD_ID)
             .setSmallIcon(R.drawable.ic_stat_muslim_hub)
-            .setColor(Color.parseColor("#055C43"))
+            .setColor(if (accentUrgent) Color.parseColor("#C47D12") else Color.parseColor("#9A762A"))
             .setContentTitle(fallbackTitle)
             .setContentText(fallbackBody)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setAutoCancel(false)
             .setSilent(true)
+            .setShowWhen(false)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -576,7 +698,6 @@ object PrayerCountdownNotifier {
             .setCustomContentView(collapsed)
             .setCustomBigContentView(expanded)
             .setContentIntent(contentPendingIntent)
-            .addAction(0, muteActionTitle, mutePendingIntent)
             .build()
     }
 
@@ -645,7 +766,7 @@ object PrayerCountdownNotifier {
             val isPassed = cell.timeMs <= now
 
             val nameStr = OfflinePrayerFormatter.shortStripName(cell.key, config.language, isFriday)
-            val timeStr = OfflinePrayerFormatter.formatCompactStripTime(cell.timeMs, config.is24Hour)
+            val timeStr = OfflinePrayerFormatter.formatTime(cell.timeMs, config.is24Hour)
 
             views.setTextViewText(cell.lblId, nameStr)
             views.setTextViewText(cell.timeId, timeStr)
@@ -686,5 +807,25 @@ object PrayerCountdownNotifier {
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
         manager.createNotificationChannel(channel)
+    }
+
+    internal fun getLastPostedBoundaryMillis(context: Context): Long {
+        return try {
+            context.applicationContext
+                .getSharedPreferences(COUNTDOWN_STATE_PREFS, Context.MODE_PRIVATE)
+                .getLong(KEY_LAST_POSTED_BOUNDARY_MILLIS, 0L)
+        } catch (_: Exception) {
+            0L
+        }
+    }
+
+    private fun saveLastPostedBoundaryMillis(context: Context, boundaryMillis: Long) {
+        try {
+            context.applicationContext
+                .getSharedPreferences(COUNTDOWN_STATE_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putLong(KEY_LAST_POSTED_BOUNDARY_MILLIS, boundaryMillis)
+                .apply()
+        } catch (_: Exception) {}
     }
 }

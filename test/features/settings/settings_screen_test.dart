@@ -6,6 +6,8 @@ import 'package:muslim_hub/core/providers/core_providers.dart';
 import 'package:muslim_hub/data/providers/shared_prefs_provider.dart';
 import 'package:muslim_hub/l10n/app_localizations.dart';
 import 'package:muslim_hub/features/settings/presentation/screens/settings_screen.dart';
+import 'package:muslim_hub/features/settings/presentation/widgets/settings_share_hero_card.dart';
+import 'package:muslim_hub/features/settings/presentation/widgets/settings_sheets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -48,7 +50,7 @@ void main() {
 
     // Hadith & Sadaqah Jariyah in the animated hero card
     expect(find.text('«مَنْ دَلَّ عَلَى خَيْرٍ فَلَهُ مِثْلُ أَجْرِ فَاعِلِهِ»'), findsOneWidget);
-    expect(find.text('SADAQAH JARIYAH'), findsOneWidget);
+    expect(find.text('Sadaqah Jariyah'), findsOneWidget);
 
     double top(String text) => tester.getTopLeft(find.text(text).first).dy;
 
@@ -57,14 +59,14 @@ void main() {
       'Share Muslim Hub',
       'General',
       'Language',
-      'Prayer & Calendar',
+      'Prayer',
       'Calculation Method',
       "Qur'an",
-      'Storage & System',
-      'Support & Feedback',
+      'Storage',
+      'Support',
       'Feedback',
       'Privacy Policy',
-      'Version',
+      'Credits',
     ];
     for (var i = 1; i < order.length; i++) {
       expect(
@@ -88,6 +90,25 @@ void main() {
       for (final banned in ['+', '-', '–', '—']) {
         expect(decodedSubject, isNot(contains(banned)));
         expect(decodedBody, isNot(contains(banned)));
+      }
+    }
+  });
+
+  test('buildShareAppMessage is strictly localized and free of dashes', () {
+    final en = buildShareAppMessage(isUrdu: false);
+    final ur = buildShareAppMessage(isUrdu: true);
+    final url = playStoreUri.toString();
+
+    expect(en, contains('Assalamu Alaikum'));
+    expect(en, contains(url));
+    expect(ur, contains('السلام علیکم'));
+    expect(ur, contains(url));
+
+    // Verify prose (excluding URL) has zero dashes
+    for (final msg in [en, ur]) {
+      final prose = msg.replaceAll(url, '');
+      for (final banned in ['-', '–', '—']) {
+        expect(prose, isNot(contains(banned)));
       }
     }
   });

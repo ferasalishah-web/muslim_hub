@@ -13,6 +13,7 @@ import 'package:muslim_hub/features/quran/presentation/screens/quran_hub_screen.
 import 'package:muslim_hub/features/settings/presentation/screens/settings_screen.dart';
 import 'package:muslim_hub/core/components/fade_indexed_stack.dart';
 import 'package:muslim_hub/core/components/hub_dialog.dart';
+import 'package:muslim_hub/core/design_system/hub_design_tokens.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
 
 import 'package:muslim_hub/features/prayer_times/application/live_prayer_audio_listener.dart';
@@ -35,7 +36,7 @@ class _AppShellScreenState extends ConsumerState<AppShellScreen> {
   static const _navigationScreenNames = <String>[
     AnalyticsScreenNames.home,
     AnalyticsScreenNames.quran,
-    AnalyticsScreenNames.qibla,
+    AnalyticsScreenNames.amal,
     AnalyticsScreenNames.settings,
   ];
 
@@ -88,8 +89,8 @@ class _AppShellScreenState extends ConsumerState<AppShellScreen> {
         ElevatedButton(
           onPressed: () => SystemNavigator.pop(),
           style: ElevatedButton.styleFrom(
-            backgroundColor: HubColors.sagePrimary,
-            foregroundColor: Colors.white,
+            backgroundColor: HubDesignTokens.primaryButtonBg(isDark),
+            foregroundColor: HubDesignTokens.primaryButtonFg(isDark),
             elevation: 0,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
@@ -98,10 +99,10 @@ class _AppShellScreenState extends ConsumerState<AppShellScreen> {
           ),
           child: Text(
             context.loc.exit,
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w700,
               fontSize: 15,
-              color: Colors.white,
+              color: HubDesignTokens.primaryButtonFg(isDark),
             ),
           ),
         ),
@@ -135,6 +136,20 @@ class _AppShellScreenState extends ConsumerState<AppShellScreen> {
     final iconBrightness = Theme.of(context).brightness == Brightness.light
         ? Brightness.dark
         : Brightness.light;
+    final overlayStyle = SystemUiOverlayStyle(
+      systemNavigationBarColor: Colors.transparent,
+      statusBarColor: Colors.transparent,
+      systemNavigationBarIconBrightness: iconBrightness,
+      statusBarIconBrightness: currentPageIndex == 0
+          ? Brightness.light
+          : iconBrightness,
+      statusBarBrightness: currentPageIndex == 0
+          ? Brightness.dark
+          : (Theme.of(context).brightness == Brightness.light
+              ? Brightness.light
+              : Brightness.dark),
+      systemStatusBarContrastEnforced: false,
+    );
 
     return PopScope(
       canPop: false,
@@ -152,13 +167,8 @@ class _AppShellScreenState extends ConsumerState<AppShellScreen> {
           _showExitConfirmation(context);
         }
       },
-      child: AnnotatedRegion(
-        value: SystemUiOverlayStyle(
-          systemNavigationBarColor: Colors.transparent,
-          statusBarColor: Colors.transparent,
-          systemNavigationBarIconBrightness: iconBrightness,
-          statusBarIconBrightness: iconBrightness,
-        ),
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: overlayStyle,
         child: Scaffold(
           extendBody: !showQuranPlayer,
           body: FadeIndexedStack(

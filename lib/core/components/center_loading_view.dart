@@ -13,8 +13,9 @@ class CenterLoadingView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final spinner = CircularProgressIndicator(
-      color: color ?? HubColors.sagePrimary,
+      color: color ?? HubColors.goldIcon(isDark),
       strokeWidth: 2.8,
     );
     return Center(

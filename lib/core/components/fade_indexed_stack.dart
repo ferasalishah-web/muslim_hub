@@ -44,7 +44,10 @@ class _FadeIndexedStackState extends State<FadeIndexedStack> {
       widget.children.length,
       (i) {
         if (_activatedIndices.contains(i)) {
-          return widget.children[i];
+          return TickerMode(
+            enabled: i == widget.index,
+            child: RepaintBoundary(child: widget.children[i]),
+          );
         }
         return const SizedBox.shrink();
       },

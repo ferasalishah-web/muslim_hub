@@ -25,6 +25,10 @@ import 'package:muslim_hub/features/duas/presentation/screens/duas_hub_screen.da
 import 'package:muslim_hub/features/home/application/home_provider.dart';
 import 'package:muslim_hub/features/home/presentation/screens/home_screen.dart';
 import 'package:muslim_hub/features/onboarding/presentation/screens/onboarding_screen.dart';
+import 'package:muslim_hub/features/onboarding/presentation/widgets/onboarding_adhan_reminders_step.dart';
+import 'package:muslim_hub/features/onboarding/presentation/widgets/onboarding_arrival_language_step.dart';
+import 'package:muslim_hub/features/onboarding/presentation/widgets/onboarding_focus_goals_step.dart';
+import 'package:muslim_hub/features/onboarding/presentation/widgets/onboarding_horizon_location_step.dart';
 import 'package:muslim_hub/features/home/presentation/widgets/home_event_dialog.dart';
 import 'package:muslim_hub/features/prayer_times/presentation/screens/prayer_notification_settings_screen.dart';
 import 'package:muslim_hub/features/prayer_times/application/user_location_notifier.dart';
@@ -228,14 +232,23 @@ void main() {
 
       // Welcome step -> Continue
       expect(find.byType(OnboardingScreen), findsOneWidget);
+      expect(find.byType(OnboardingWelcomeStep), findsOneWidget);
       await tester.tap(find.text('Continue').last);
       await tester.pumpAndSettle();
 
-      // Location step -> Continue
+      // Focus goals step -> Continue
+      expect(find.byType(OnboardingFocusGoalsStep), findsOneWidget);
       await tester.tap(find.text('Continue').last);
       await tester.pumpAndSettle();
 
-      // Notifications step -> Skip for now -> Lands on AppShellScreen
+      // Location step -> Continue (a location is already stored)
+      expect(find.byType(OnboardingLocationStep), findsOneWidget);
+      await tester.tap(find.text('Continue').last);
+      await tester.pumpAndSettle();
+
+      // Notifications step is last -> Skip for now -> AppShellScreen
+      expect(find.byType(OnboardingNotificationStep), findsOneWidget);
+      expect(find.text('Get Started'), findsOneWidget);
       await tester.tap(find.text('Skip for now'));
       await tester.pumpAndSettle();
 

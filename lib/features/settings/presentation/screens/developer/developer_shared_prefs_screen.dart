@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:muslim_hub/core/theme/app_theme.dart';
@@ -163,6 +164,7 @@ class _DeveloperSharedPrefsScreenState
 
   @override
   Widget build(BuildContext context) {
+    if (kReleaseMode) return const SizedBox.shrink();
     final theme = context.mainTheme;
     final colorScheme = Theme.of(context).colorScheme;
     final palette = SettingsPalette.of(context);

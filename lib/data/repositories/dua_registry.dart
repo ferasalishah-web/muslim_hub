@@ -180,7 +180,7 @@ class DuaRegistry {
             id: catId,
             nameEn: prettyName,
             nameUr: prettyName,
-            icon: PhosphorIcons.sparkleBold,
+            icon: PhosphorIcons.bookOpenTextBold,
             count: count,
           ),
         );
@@ -224,7 +224,7 @@ class DuaRegistry {
         id: 'forgiveness_repentance',
         nameEn: 'Forgiveness',
         nameUr: 'توبہ و استغفار',
-        icon: PhosphorIcons.sparkleBold,
+        icon: PhosphorIcons.heartBold,
         order: 5,
       ),
       const DuaCategoryMeta(

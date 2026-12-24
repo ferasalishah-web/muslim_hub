@@ -94,9 +94,12 @@ void main() {
 
     await pumpHome(tester);
 
-    expect(find.text('Assalamu Alaikum'), findsOneWidget);
-    expect(find.text('Explore & Essentials'), findsOneWidget);
-    expect(find.text('Holy Quran'), findsOneWidget);
-    expect(find.text('Qibla Finder'), findsOneWidget);
+    expect(find.text('Assalamu Alaikum!'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-essentials-dock')), findsOneWidget);
+    expect(find.text('Duas'), findsOneWidget);
+    expect(find.text('Qibla'), findsOneWidget);
+    expect(find.text("Today's Amal"), findsNothing);
+    expect(find.byKey(const ValueKey('home-more-timings-toggle')), findsNothing);
+    expect(find.text('Sacred Timings'), findsOneWidget);
   });
 }

@@ -2,6 +2,7 @@ import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:muslim_hub/core/components/hub_dialog.dart';
+import 'package:muslim_hub/core/design_system/hub_design_tokens.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
 import 'package:muslim_hub/features/prayer_times/application/prayer_times_settings.dart';
 import 'package:muslim_hub/features/prayer_times/presentation/widgets/prayer_times_card_widgets.dart';
@@ -133,8 +134,12 @@ class PrayerTimesLogic {
           child: FilledButton(
             onPressed: () => Navigator.of(context).pop(),
             style: FilledButton.styleFrom(
-              backgroundColor: HubColors.sagePrimary,
-              foregroundColor: Colors.white,
+              backgroundColor: HubDesignTokens.primaryButtonBg(
+                Theme.of(context).brightness == Brightness.dark,
+              ),
+              foregroundColor: HubDesignTokens.primaryButtonFg(
+                Theme.of(context).brightness == Brightness.dark,
+              ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),

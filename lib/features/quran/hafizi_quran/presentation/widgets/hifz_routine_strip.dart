@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:muslim_hub/core/components/hub_bottom_sheet.dart';
 import 'package:muslim_hub/core/components/hub_toast.dart';
 import 'package:muslim_hub/core/components/hub_touch_feedback.dart';
+import 'package:muslim_hub/core/design_system/hub_design_tokens.dart';
 import 'package:muslim_hub/core/extensions/number_localization.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
 import 'package:muslim_hub/core/theme/hub_spacing.dart';
@@ -393,40 +394,55 @@ class _HifzRoutineSheetState extends ConsumerState<HifzRoutineSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Selector tabs
-          Row(
-            children: [
-              for (var i = 0; i < tabs.length; i++) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(
-                  child: ChoiceChip(
-                    label: Center(
-                      child: Text(
-                        tabs[i].$2,
-                        style: TextStyle(
-                          fontFamily: font,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          height: isUrdu ? 1.4 : 1.2,
+          // Unified Warm Parchment Selector Tabs
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? const Color(0xFF161513)
+                  : const Color(0xFFF3EDE2),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: HubColors.borderSubtle(isDark)),
+            ),
+            child: Row(
+              children: [
+                for (var i = 0; i < tabs.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 4),
+                  Expanded(
+                    child: HubTouchFeedback(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _activeTab = tabs[i].$1);
+                      },
+                      borderRadius: BorderRadius.circular(10),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        decoration: BoxDecoration(
                           color: _activeTab == tabs[i].$1
-                              ? Colors.white
-                              : HubColors.textPrimary(isDark),
+                              ? HubDesignTokens.primaryButtonBg(isDark)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          tabs[i].$2,
+                          style: TextStyle(
+                            fontFamily: font,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            height: isUrdu ? 1.4 : 1.2,
+                            color: _activeTab == tabs[i].$1
+                                ? HubDesignTokens.primaryButtonFg(isDark)
+                                : HubColors.textPrimary(isDark),
+                          ),
                         ),
                       ),
                     ),
-                    selected: _activeTab == tabs[i].$1,
-                    selectedColor: HubColors.sagePrimary,
-                    backgroundColor: HubColors.surfaceElevated(isDark),
-                    side: BorderSide(color: HubColors.borderSubtle(isDark)),
-                    showCheckmark: false,
-                    onSelected: (_) {
-                      HapticFeedback.selectionClick();
-                      setState(() => _activeTab = tabs[i].$1);
-                    },
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
           const SizedBox(height: 14),
           if (_activeTab == HafizBookmarkType.sabaq)
@@ -486,26 +502,43 @@ class _HifzRoutineSheetState extends ConsumerState<HifzRoutineSheet> {
             for (final goal in [1, 2, 3]) ...[
               if (goal > 1) const SizedBox(width: 8),
               Expanded(
-                child: ChoiceChip(
-                  label: Center(
+                child: HubTouchFeedback(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    notifier.setDailyTargetPages(goal);
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: routine.dailyTargetPages == goal
+                          ? HubDesignTokens.primaryButtonBg(isDark)
+                          : (isDark
+                                ? const Color(0xFF161513)
+                                : const Color(0xFFFFFFFF)),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: routine.dailyTargetPages == goal
+                            ? HubDesignTokens.primaryButtonBg(isDark)
+                            : HubColors.borderSubtle(isDark),
+                      ),
+                    ),
+                    alignment: Alignment.center,
                     child: Text(
                       isUrdu
                           ? '${goal.toLocalizedNumber(context)} صفحہ'
                           : '$goal ${goal == 1 ? 'page' : 'pages'}',
                       style: TextStyle(
                         fontFamily: font,
-                        fontSize: 12,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
                         color: routine.dailyTargetPages == goal
-                            ? Colors.white
+                            ? HubDesignTokens.primaryButtonFg(isDark)
                             : HubColors.textPrimary(isDark),
                       ),
                     ),
                   ),
-                  selected: routine.dailyTargetPages == goal,
-                  selectedColor: HubColors.sagePrimary,
-                  backgroundColor: HubColors.surfaceElevated(isDark),
-                  showCheckmark: false,
-                  onSelected: (_) => notifier.setDailyTargetPages(goal),
                 ),
               ),
             ],
@@ -537,26 +570,25 @@ class _HifzRoutineSheetState extends ConsumerState<HifzRoutineSheet> {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {
+                child: HubSheetSecondaryButton(
+                  icon: Icons.open_in_new_rounded,
+                  label: isUrdu ? 'مصحف کھولیں' : 'Open Page',
+                  onTap: () {
                     Navigator.of(context).pop();
                     widget.onOpenPage(activePage);
                   },
-                  icon: const Icon(Icons.open_in_new_rounded, size: 17),
-                  label: Text(
-                    isUrdu ? 'مصحف کھولیں' : 'Open Page',
-                    style: TextStyle(fontFamily: font, height: isUrdu ? 1.4 : 1.2),
-                  ),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: HubColors.sagePrimary,
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: () async {
+                child: HubSheetPrimaryButton(
+                  icon: Icons.check_rounded,
+                  label: doneToday
+                      ? (isUrdu
+                            ? 'آگے بڑھیں (+${routine.dailyTargetPages})'
+                            : 'Advance +${routine.dailyTargetPages}')
+                      : (isUrdu ? 'آج کا سبق مکمل' : 'Complete Today'),
+                  onTap: () async {
                     HapticFeedback.mediumImpact();
                     await notifier.completeSabaqToday(
                       surahNameForPage: (p) => _surahNameFor(context, p),
@@ -569,13 +601,6 @@ class _HifzRoutineSheetState extends ConsumerState<HifzRoutineSheet> {
                           : 'MashaAllah! Sabaq logged & advanced',
                     );
                   },
-                  icon: const Icon(Icons.check_rounded, size: 18),
-                  label: Text(
-                    doneToday
-                        ? (isUrdu ? 'آگے بڑھیں (+${routine.dailyTargetPages})' : 'Advance +${routine.dailyTargetPages}')
-                        : (isUrdu ? 'آج کا سبق مکمل' : 'Complete Today'),
-                    style: TextStyle(fontFamily: font, height: isUrdu ? 1.4 : 1.2),
-                  ),
                 ),
               ),
             ],
@@ -663,26 +688,23 @@ class _HifzRoutineSheetState extends ConsumerState<HifzRoutineSheet> {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {
+                child: HubSheetSecondaryButton(
+                  icon: Icons.open_in_new_rounded,
+                  label: isUrdu ? 'دہرائی کھولیں' : 'Revise Now',
+                  onTap: () {
                     Navigator.of(context).pop();
                     widget.onOpenPage(range.startPage);
                   },
-                  icon: const Icon(Icons.open_in_new_rounded, size: 17),
-                  label: Text(
-                    isUrdu ? 'دہرائی کھولیں' : 'Revise Now',
-                    style: TextStyle(fontFamily: font, height: isUrdu ? 1.4 : 1.2),
-                  ),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: HubColors.sagePrimary,
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: () async {
+                child: HubSheetPrimaryButton(
+                  icon: Icons.check_rounded,
+                  label: doneToday
+                      ? (isUrdu ? 'آج مکمل ✓' : 'Done Today ✓')
+                      : (isUrdu ? 'سبقی مکمل' : 'Mark Revised'),
+                  onTap: () async {
                     HapticFeedback.mediumImpact();
                     await notifier.completeSabqiToday();
                     if (!context.mounted) return;
@@ -693,13 +715,6 @@ class _HifzRoutineSheetState extends ConsumerState<HifzRoutineSheet> {
                           : 'Alhamdulillah! Sabqi revised today',
                     );
                   },
-                  icon: const Icon(Icons.check_rounded, size: 18),
-                  label: Text(
-                    doneToday
-                        ? (isUrdu ? 'آج مکمل ✓' : 'Done Today ✓')
-                        : (isUrdu ? 'سبقی مکمل' : 'Mark Revised'),
-                    style: TextStyle(fontFamily: font, height: isUrdu ? 1.4 : 1.2),
-                  ),
                 ),
               ),
             ],
@@ -756,35 +771,60 @@ class _HifzRoutineSheetState extends ConsumerState<HifzRoutineSheet> {
         ),
         const SizedBox(height: 6),
         Wrap(
-          spacing: 6,
-          runSpacing: 6,
+          spacing: 8,
+          runSpacing: 8,
           children: [
             for (final m in ManzilSection.classicalSeven)
-              ChoiceChip(
-                label: Text(
-                  isUrdu
-                      ? 'منزل ${m.dayNumber.toLocalizedNumber(context)}'
-                      : 'Manzil ${m.dayNumber}',
-                  style: TextStyle(
-                    fontFamily: font,
-                    fontSize: 12,
-                    color: routine.manzilEnabled &&
-                            routine.manzilCustomPage == null &&
-                            routine.manzilDay == m.dayNumber
-                        ? Colors.white
-                        : HubColors.textPrimary(isDark),
-                  ),
-                ),
-                selected: routine.manzilEnabled &&
-                    routine.manzilCustomPage == null &&
-                    routine.manzilDay == m.dayNumber,
-                selectedColor: HubColors.sagePrimary,
-                backgroundColor: HubColors.surfaceElevated(isDark),
-                showCheckmark: false,
-                onSelected: (_) => notifier.setManzilDay(
-                  m.dayNumber,
-                  surahNameForPage: (p) => _surahNameFor(context, p),
-                ),
+              Builder(
+                builder: (context) {
+                  final selected = routine.manzilEnabled &&
+                      routine.manzilCustomPage == null &&
+                      routine.manzilDay == m.dayNumber;
+                  return HubTouchFeedback(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      notifier.setManzilDay(
+                        m.dayNumber,
+                        surahNameForPage: (p) => _surahNameFor(context, p),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(999),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? HubDesignTokens.primaryButtonBg(isDark)
+                            : (isDark
+                                  ? const Color(0xFF161513)
+                                  : const Color(0xFFFFFFFF)),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: selected
+                              ? HubDesignTokens.primaryButtonBg(isDark)
+                              : HubColors.borderSubtle(isDark),
+                        ),
+                      ),
+                      child: Text(
+                        isUrdu
+                            ? 'منزل ${m.dayNumber.toLocalizedNumber(context)}'
+                            : 'Manzil ${m.dayNumber}',
+                        style: TextStyle(
+                          fontFamily: font,
+                          fontSize: 12,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w600,
+                          color: selected
+                              ? HubDesignTokens.primaryButtonFg(isDark)
+                              : HubColors.textPrimary(isDark),
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
           ],
         ),
@@ -814,26 +854,23 @@ class _HifzRoutineSheetState extends ConsumerState<HifzRoutineSheet> {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () {
+                child: HubSheetSecondaryButton(
+                  icon: Icons.open_in_new_rounded,
+                  label: isUrdu ? 'منزل کھولیں' : 'Open Manzil',
+                  onTap: () {
                     Navigator.of(context).pop();
                     widget.onOpenPage(targetPage);
                   },
-                  icon: const Icon(Icons.open_in_new_rounded, size: 17),
-                  label: Text(
-                    isUrdu ? 'منزل کھولیں' : 'Open Manzil',
-                    style: TextStyle(fontFamily: font, height: isUrdu ? 1.4 : 1.2),
-                  ),
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: HubColors.sagePrimary,
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: () async {
+                child: HubSheetPrimaryButton(
+                  icon: Icons.check_rounded,
+                  label: doneToday
+                      ? (isUrdu ? 'آج مکمل ✓' : 'Done Today ✓')
+                      : (isUrdu ? 'منزل مکمل' : 'Complete Today'),
+                  onTap: () async {
                     HapticFeedback.mediumImpact();
                     await notifier.completeManzilToday(
                       surahNameForPage: (p) => _surahNameFor(context, p),
@@ -846,13 +883,6 @@ class _HifzRoutineSheetState extends ConsumerState<HifzRoutineSheet> {
                           : 'MashaAllah! Manzil logged for today',
                     );
                   },
-                  icon: const Icon(Icons.check_rounded, size: 18),
-                  label: Text(
-                    doneToday
-                        ? (isUrdu ? 'آج مکمل ✓' : 'Done Today ✓')
-                        : (isUrdu ? 'منزل مکمل' : 'Complete Today'),
-                    style: TextStyle(fontFamily: font, height: isUrdu ? 1.4 : 1.2),
-                  ),
                 ),
               ),
             ],
@@ -893,11 +923,13 @@ class _InfoBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: HubColors.surfaceElevated(isDark),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: HubColors.borderSubtle(isDark)),
+        color: isDark ? const Color(0xFF221F1A) : const Color(0xFFF5EFE4),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: HubColors.goldAccent.withValues(alpha: isDark ? 0.24 : 0.20),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

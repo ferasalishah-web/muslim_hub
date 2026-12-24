@@ -1,4 +1,5 @@
 import 'package:adhan/adhan.dart';
+import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:flutter/material.dart';
 import 'package:hijri/hijri_calendar.dart';
 import 'package:intl/intl.dart';
@@ -46,9 +47,7 @@ class AllPrayersDailyCard extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: HubSpacing.xs),
       child: HubCard(
         backgroundColor: cardBg,
-        borderColor: isCurrentDay
-            ? HubColors.sagePrimary.withValues(alpha: 0.65)
-            : null,
+        borderColor: isCurrentDay ? HubColors.goldBorder(isDark) : null,
         padding: const EdgeInsets.all(HubSpacing.sm),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -67,7 +66,7 @@ class AllPrayersDailyCard extends StatelessWidget {
                           fontWeight:
                               isCurrentDay ? FontWeight.w700 : FontWeight.w600,
                           color: isCurrentDay
-                              ? HubColors.sagePrimary
+                              ? HubColors.goldIcon(isDark)
                               : HubColors.textPrimary(isDark),
                         ),
                       ),
@@ -167,7 +166,7 @@ class AllPrayersDailyCard extends StatelessWidget {
               child: Text(
                 label,
                 style: TextStyle(
-                  fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+                  fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
                   color: HubColors.textSecondary(isDark),

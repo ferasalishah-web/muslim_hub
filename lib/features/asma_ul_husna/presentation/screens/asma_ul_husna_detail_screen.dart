@@ -1,16 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:muslim_hub/core/components/artwork/hub_illustrated_hero.dart';
-import 'package:muslim_hub/core/components/hub_app_bar.dart';
-import 'package:muslim_hub/core/components/hub_card.dart';
 import 'package:muslim_hub/core/components/hub_toast.dart';
-import 'package:muslim_hub/core/components/hub_touch_feedback.dart';
+import 'package:muslim_hub/core/design_system/hub_design_system.dart';
 import 'package:muslim_hub/core/extensions/number_localization.dart';
 import 'package:muslim_hub/core/navigation/app_routes.dart';
-import 'package:muslim_hub/core/theme/app_colors.dart';
-import 'package:muslim_hub/core/theme/hub_spacing.dart';
 import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:muslim_hub/data/asma_ul_husna/asma_ul_husna_urdu_meanings.dart';
 import 'package:muslim_hub/data/asma_ul_husna/asma_un_nabi_urdu_meanings.dart';
@@ -57,7 +54,7 @@ String asmaDescription(
   };
 }
 
-/// One name per page; swipe between all 99 names.
+/// One name per page; 3D perspective & counter-parallax swipe between all 99 names.
 class AsmaulHusnaDetailScreen extends ConsumerStatefulWidget {
   const AsmaulHusnaDetailScreen({
     super.key,
@@ -74,21 +71,33 @@ class AsmaulHusnaDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _AsmaulHusnaDetailScreenState
-    extends ConsumerState<AsmaulHusnaDetailScreen> {
-  late final _pages = PageController(initialPage: widget.initialIndex);
+    extends ConsumerState<AsmaulHusnaDetailScreen>
+    with SingleTickerProviderStateMixin {
+  late final PageController _pages = PageController(
+    initialPage: widget.initialIndex,
+  );
+  late final AnimationController _bloomController = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..forward();
   late int _index = widget.initialIndex;
 
   @override
   void dispose() {
     _pages.dispose();
+    _bloomController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = SettingsPalette.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final names = ref.watch(sacredNamesProvider(widget.collection));
     final current = names[_index];
+    final progress = names.isNotEmpty ? (_index + 1) / names.length : 0.0;
+    final accent = HubColors.accentText(isDark);
+
     return Scaffold(
       backgroundColor: palette.background,
       appBar: HubAppBar(
@@ -112,16 +121,69 @@ class _AsmaulHusnaDetailScreenState
           ),
         ],
       ),
-      body: PageView.builder(
-        key: const ValueKey('asma_detail_pages'),
-        controller: _pages,
-        itemCount: names.length,
-        onPageChanged: (index) => setState(() => _index = index),
-        itemBuilder: (context, index) => _AsmaDetailPage(
-          item: names[index],
-          collection: widget.collection,
-          palette: palette,
-        ),
+      body: Column(
+        children: [
+          // Sleek animated progress hairline across the 99 names
+          TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: progress),
+            duration: const Duration(milliseconds: 340),
+            curve: Curves.easeOutCubic,
+            builder: (_, value, _) => LinearProgressIndicator(
+              value: value,
+              minHeight: 2.5,
+              backgroundColor: isDark
+                  ? Colors.white.withValues(alpha: 0.06)
+                  : Colors.black.withValues(alpha: 0.05),
+              valueColor: AlwaysStoppedAnimation<Color>(accent),
+            ),
+          ),
+          Expanded(
+            child: PageView.builder(
+              key: const ValueKey('asma_detail_pages'),
+              controller: _pages,
+              itemCount: names.length,
+              onPageChanged: (index) {
+                HapticFeedback.selectionClick();
+                setState(() => _index = index);
+                _bloomController.forward(from: 0.0);
+              },
+              itemBuilder: (context, index) {
+                return AnimatedBuilder(
+                  animation: _pages,
+                  builder: (context, _) {
+                    final page =
+                        _pages.hasClients && _pages.position.haveDimensions
+                        ? (_pages.page ?? _index.toDouble())
+                        : _index.toDouble();
+                    final delta = (index - page).clamp(-1.0, 1.0);
+                    final absDelta = delta.abs();
+                    final scale = 1.0 - (absDelta * 0.055);
+                    final opacity = (1.0 - (absDelta * 0.35)).clamp(0.0, 1.0);
+                    final tiltY = delta * 0.20;
+
+                    return Opacity(
+                      opacity: opacity,
+                      child: Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.identity()
+                          ..setEntry(3, 2, 0.0011)
+                          ..scaleByDouble(scale, scale, 1.0, 1.0)
+                          ..rotateY(tiltY),
+                        child: _AsmaDetailPage(
+                          item: names[index],
+                          collection: widget.collection,
+                          palette: palette,
+                          parallaxDelta: delta,
+                          bloomAnimation: _bloomController,
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -132,11 +194,15 @@ class _AsmaDetailPage extends ConsumerWidget {
     required this.item,
     required this.collection,
     required this.palette,
+    required this.parallaxDelta,
+    required this.bloomAnimation,
   });
 
   final AsmaUlHusna item;
   final SacredNameCollection collection;
   final SettingsPalette palette;
+  final double parallaxDelta;
+  final Animation<double> bloomAnimation;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -145,6 +211,8 @@ class _AsmaDetailPage extends ConsumerWidget {
     );
     final description = asmaDescription(context, item, collection: collection);
     final fontFamily = localizedFontFamily(context);
+    final absDelta = parallaxDelta.abs();
+
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),
@@ -159,115 +227,180 @@ class _AsmaDetailPage extends ConsumerWidget {
             ),
           ),
           children: [
-            HubIllustratedHero(
-              sceneType: HubSceneType.asmaUlHusna,
-              emeraldSignature: true,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+            HubEditorialCard(
+              tone: HubEditorialTone.parchment,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
               borderRadius: HubSpacing.radiusHero,
               child: Builder(
                 builder: (ctx) {
-                  final hero = HubHeroPalette.of(ctx);
+                  final isDark = Theme.of(ctx).brightness == Brightness.dark;
+                  final gold = HubDesignTokens.iconForeground(isDark);
                   return Column(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 3.5),
-                        decoration: BoxDecoration(
-                          color: hero.badgeBg,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: hero.badgeBorder,
-                            width: 0.8,
+                      Transform.translate(
+                        offset: Offset(parallaxDelta * 14, 0),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 3.5,
                           ),
-                        ),
-                        child: Text(
-                          item.number.toLocalizedNumber(context),
-                          style: TextStyle(
-                            color: hero.gold,
-                            fontFamily: fontFamily,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
+                          decoration: BoxDecoration(
+                            color: HubDesignTokens.parchmentRecess(isDark),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: HubDesignTokens.parchmentBorder(isDark),
+                              width: 0.9,
+                            ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Hero(
-                        tag: sacredNameHeroTag(
-                          item.number,
-                          collection: collection,
-                        ),
-                        child: Material(
-                          color: Colors.transparent,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              item.name,
-                              maxLines: 1,
-                              textDirection: TextDirection.rtl,
-                              style: TextStyle(
-                                color: hero.arabic,
-                                fontFamily: arabicFontFamily,
-                                fontSize: 64,
-                                height: 1.5,
-                              ),
+                          child: Text(
+                            item.number.toLocalizedNumber(context),
+                            style: TextStyle(
+                              color: gold,
+                              fontFamily: fontFamily,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        item.transliteration,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: hero.primary,
-                          fontFamily: latinFontFamily,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                        ),
+                      const SizedBox(height: 10),
+
+                      // Subtle Warm Radial Bloom + Counter-Parallax Arabic Calligraphy
+                      Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          AnimatedBuilder(
+                            animation: bloomAnimation,
+                            builder: (_, _) {
+                              final t = Curves.easeOutCubic.transform(
+                                bloomAnimation.value,
+                              );
+                              final wave = math.sin(t * math.pi);
+                              final bloomScale =
+                                  (0.85 + 0.25 * t) * (1.0 - absDelta * 0.15);
+                              return Transform.scale(
+                                scale: bloomScale,
+                                child: Container(
+                                  width: 164,
+                                  height: 98,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    gradient: RadialGradient(
+                                      colors: [
+                                        HubColors.goldAccent.withValues(
+                                          alpha: (isDark ? 0.12 : 0.14) +
+                                              0.10 * wave,
+                                        ),
+                                        HubColors.goldAccent.withValues(
+                                          alpha: 0.0,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          Transform.translate(
+                            offset: Offset(parallaxDelta * 44, 0),
+                            child: Hero(
+                              tag: sacredNameHeroTag(
+                                item.number,
+                                collection: collection,
+                              ),
+                              child: Material(
+                                color: Colors.transparent,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    item.name,
+                                    maxLines: 1,
+                                    textDirection: TextDirection.rtl,
+                                    style: TextStyle(
+                                      color: isDark
+                                          ? const Color(0xFFFEF3C7)
+                                          : HubColors.textPrimary(false),
+                                      fontFamily: arabicFontFamily,
+                                      fontSize: 54,
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
+                      if (!isUrduLocale(context)) ...[
+                        const SizedBox(height: 6),
+                        Transform.translate(
+                          offset: Offset(parallaxDelta * 22, 0),
+                          child: Text(
+                            item.transliteration,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: HubColors.textPrimary(isDark),
+                              fontFamily: latinFontFamily,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   );
                 },
               ),
             ),
             const SizedBox(height: 12),
-            _DetailSection(
-              palette: palette,
-              icon: PhosphorIcons.sparkleFill,
-              title: context.loc.asmaulhusnaMeaning,
-              child: Text(
-                asmaMeaning(context, item, collection: collection),
-                style: TextStyle(
-                  color: palette.title,
-                  fontFamily: fontFamily,
-                  fontSize: 22,
-                  height: 1.5,
-                  fontWeight: FontWeight.w700,
+
+            // Staggered-depth Meaning Card
+            Transform.translate(
+              offset: Offset(parallaxDelta * 16, absDelta * 10),
+              child: _DetailSection(
+                palette: palette,
+                icon: PhosphorIcons.bookOpenText,
+                title: context.loc.asmaulhusnaMeaning,
+                child: Text(
+                  asmaMeaning(context, item, collection: collection),
+                  style: TextStyle(
+                    color: palette.title,
+                    fontFamily: fontFamily,
+                    fontSize: 22,
+                    height: 1.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
             if (description.isNotEmpty) ...[
               const SizedBox(height: 10),
-              _DetailSection(
-                palette: palette,
-                icon: PhosphorIcons.bookOpenTextBold,
-                title: context.loc.asmaulhusnaExplanation,
-                child: Text(
-                  description,
-                  style: TextStyle(
-                    color: palette.subtitle,
-                    fontFamily: fontFamily,
-                    fontSize: 15.5,
-                    height: 1.6,
+              Transform.translate(
+                offset: Offset(parallaxDelta * 26, absDelta * 18),
+                child: _DetailSection(
+                  palette: palette,
+                  icon: PhosphorIcons.bookOpenTextBold,
+                  title: context.loc.asmaulhusnaExplanation,
+                  child: Text(
+                    description,
+                    style: TextStyle(
+                      color: palette.subtitle,
+                      fontFamily: fontFamily,
+                      fontSize: 15.5,
+                      height: 1.6,
+                    ),
                   ),
                 ),
               ),
             ],
             const SizedBox(height: 14),
-            _CopyNameActionCard(
-              item: item,
-              collection: collection,
-              palette: palette,
+            Transform.translate(
+              offset: Offset(parallaxDelta * 32, absDelta * 24),
+              child: _CopyNameActionCard(
+                item: item,
+                collection: collection,
+                palette: palette,
+              ),
             ),
           ],
         ),
@@ -300,11 +433,7 @@ class _DetailSection extends StatelessWidget {
         children: [
           Row(
             children: [
-              PhosphorIcon(
-                icon,
-                size: 15,
-                color: HubColors.accentText(isDark),
-              ),
+              PhosphorIcon(icon, size: 15, color: HubColors.accentText(isDark)),
               const SizedBox(width: 6),
               Text(
                 title,

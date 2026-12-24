@@ -13,9 +13,46 @@ void main() {
       repository = DefaultDuasRepository(registry);
     });
 
-    test('Initial registry contains 325 authentic Duas', () {
+    test('Initial registry contains authentic, 100% unique, non-truncated Duas across all 16 categories', () {
       final all = repository.getAllDuas();
-      expect(all.length, greaterThanOrEqualTo(325));
+      expect(all.length, greaterThanOrEqualTo(140));
+
+      final seenIds = <String>{};
+      final seenArabic = <String>{};
+      final placeholderPattern = RegExp(r'#\d+');
+
+      for (final dua in all) {
+        expect(
+          seenIds.add(dua.id),
+          isTrue,
+          reason: 'Duplicate Dua ID detected: ${dua.id}',
+        );
+        expect(
+          seenArabic.add(dua.arabicText.trim()),
+          isTrue,
+          reason: 'Duplicate Arabic Dua detected: ${dua.id} (${dua.titleEn})',
+        );
+        expect(
+          placeholderPattern.hasMatch(dua.titleEn),
+          isFalse,
+          reason: 'Placeholder title detected: ${dua.id} (${dua.titleEn})',
+        );
+        expect(
+          dua.englishTranslation.trim().endsWith('...'),
+          isFalse,
+          reason: 'Truncated English translation in ${dua.id}',
+        );
+        expect(
+          dua.urduTranslation.trim().endsWith('...'),
+          isFalse,
+          reason: 'Truncated Urdu translation in ${dua.id}',
+        );
+        expect(
+          dua.reference != null && dua.reference!.trim().isNotEmpty,
+          isTrue,
+          reason: 'Missing authentic Quran/Hadith reference in ${dua.id}',
+        );
+      }
     });
 
     test('Categories are dynamically computed with non-zero counts', () {

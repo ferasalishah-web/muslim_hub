@@ -6,6 +6,7 @@ import 'package:muslim_hub/core/theme/app_theme.dart';
 import 'package:muslim_hub/core/components/hub_badge.dart';
 import 'package:muslim_hub/core/components/hub_card.dart';
 import 'package:muslim_hub/core/extensions/number_localization.dart';
+import 'package:muslim_hub/core/design_system/hub_design_tokens.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
 import 'package:muslim_hub/core/theme/hub_spacing.dart';
 import 'package:muslim_hub/data/repositories/fasting_repository.dart';
@@ -47,11 +48,13 @@ class RamadanGridTile extends ConsumerWidget {
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final background = isToday
-        ? HubColors.sagePrimary.withValues(alpha: 0.1)
+        ? HubDesignTokens.parchmentSurface(isDark)
         : HubColors.surface(isDark);
     final borderColor = isToday
-        ? HubColors.sagePrimary
+        ? HubColors.goldBorder(isDark)
         : HubColors.border(isDark);
+    final todayBg = HubDesignTokens.primaryButtonBg(isDark);
+    final todayFg = HubDesignTokens.primaryButtonFg(isDark);
 
     return HubCard(
       onTap: () => showFastingStatusSheet(context, info.date),
@@ -69,7 +72,7 @@ class RamadanGridTile extends ConsumerWidget {
                 height: 36,
                 decoration: BoxDecoration(
                   color: isToday
-                      ? HubColors.sagePrimary
+                      ? todayBg
                       : HubColors.surfaceElevated(isDark),
                   borderRadius: BorderRadius.circular(HubSpacing.radiusSm),
                 ),
@@ -81,7 +84,7 @@ class RamadanGridTile extends ConsumerWidget {
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: isToday
-                        ? Colors.white
+                        ? todayFg
                         : HubColors.textPrimary(isDark),
                   ),
                 ),
@@ -174,7 +177,7 @@ class _MiniTimeItem extends StatelessWidget {
             Icon(
               icon,
               size: 10,
-              color: HubColors.sagePrimary,
+              color: HubColors.goldIcon(isDark),
             ),
             const SizedBox(width: 4),
             Flexible(

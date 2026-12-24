@@ -33,14 +33,15 @@ class _HubTouchFeedbackState extends State<HubTouchFeedback>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _scaleAnimation;
+  late final Animation<double> _opacityAnimation;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 110),
-      reverseDuration: const Duration(milliseconds: 180),
+      duration: const Duration(milliseconds: 95),
+      reverseDuration: const Duration(milliseconds: 200),
     );
     _scaleAnimation = Tween<double>(
       begin: 1.0,
@@ -50,6 +51,15 @@ class _HubTouchFeedbackState extends State<HubTouchFeedback>
         parent: _controller,
         curve: Curves.easeOutCubic,
         reverseCurve: Curves.easeOutBack,
+      ),
+    );
+    _opacityAnimation = Tween<double>(
+      begin: 1.0,
+      end: 0.90,
+    ).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: Curves.easeOut,
       ),
     );
   }
@@ -62,7 +72,9 @@ class _HubTouchFeedbackState extends State<HubTouchFeedback>
 
   void _onTapDown(TapDownDetails _) {
     if (widget.onTap != null || widget.onLongPress != null) {
-      _controller.forward();
+      if (!MediaQuery.disableAnimationsOf(context)) {
+        _controller.forward();
+      }
       if (widget.enableHaptics) {
         HapticFeedback.selectionClick();
       }
@@ -99,10 +111,13 @@ class _HubTouchFeedbackState extends State<HubTouchFeedback>
           widget.onLongPress?.call();
         },
         child: AnimatedBuilder(
-          animation: _scaleAnimation,
-          builder: (context, child) => Transform.scale(
-            scale: _scaleAnimation.value,
-            child: child,
+          animation: _controller,
+          builder: (context, child) => Opacity(
+            opacity: _opacityAnimation.value,
+            child: Transform.scale(
+              scale: _scaleAnimation.value,
+              child: child,
+            ),
           ),
           child: widget.clipContent
               ? ClipRRect(

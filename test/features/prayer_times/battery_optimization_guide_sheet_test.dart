@@ -6,25 +6,17 @@ import 'package:muslim_hub/data/services/battery_optimization_service.dart';
 import 'package:muslim_hub/data/services/native_adhan_bridge.dart';
 
 class _MockBatteryOptimizationService extends BatteryOptimizationService {
-  final bool initialStatus;
-  bool openBatteryCalled = false;
-  bool openDetailsCalled = false;
+  _MockBatteryOptimizationService({this.status = false});
+
+  bool status;
   bool openAutoStartCalled = false;
 
-  _MockBatteryOptimizationService({this.initialStatus = false});
+  @override
+  Future<bool> isIgnoringBatteryOptimizations() async => status;
 
   @override
-  Future<bool> isIgnoringBatteryOptimizations() async => initialStatus;
-
-  @override
-  Future<bool> openBatterySettings() async {
-    openBatteryCalled = true;
-    return true;
-  }
-
-  @override
-  Future<bool> openAppDetails() async {
-    openDetailsCalled = true;
+  Future<bool> requestIgnoreBatteryOptimizations() async {
+    status = true;
     return true;
   }
 
@@ -33,19 +25,29 @@ class _MockBatteryOptimizationService extends BatteryOptimizationService {
     openAutoStartCalled = true;
     return true;
   }
+
+  @override
+  Future<bool> openAppDetails() async => true;
+
+  @override
+  Future<bool> openBatterySettings() async => true;
 }
 
 class _MockNativeAdhanBridge extends NativeAdhanBridge {
+  _MockNativeAdhanBridge({this.manufacturer = 'Xiaomi'});
+
+  final String manufacturer;
+
   @override
   Future<AdhanReliabilityDiagnostics?> getReliabilityDiagnostics() async {
-    return const AdhanReliabilityDiagnostics(
+    return AdhanReliabilityDiagnostics(
       notificationsEnabled: true,
       exactAlarmsGranted: true,
       batteryUnrestricted: false,
       fullScreenIntentGranted: true,
       promotedLiveUpdatesSupported: false,
       promotedLiveUpdatesGranted: false,
-      manufacturer: 'Xiaomi',
+      manufacturer: manufacturer,
       sdkInt: 34,
       nextMutedOnce: false,
       hasNativeOfflineConfig: true,
@@ -53,67 +55,101 @@ class _MockNativeAdhanBridge extends NativeAdhanBridge {
   }
 }
 
+Widget _sheet({
+  required BatteryOptimizationService service,
+  required NativeAdhanBridge bridge,
+}) {
+  return ProviderScope(
+    overrides: [
+      batteryOptimizationServiceProvider.overrideWithValue(service),
+      nativeAdhanBridgeProvider.overrideWithValue(bridge),
+    ],
+    child: const MaterialApp(
+      home: Scaffold(body: BatteryOptimizationGuideSheet()),
+    ),
+  );
+}
+
 void main() {
   group('BatteryOptimizationGuideSheet Widget Tests', () {
-    testWidgets('renders un-whitelisted state with OEM auto-start & battery steps', (
-      tester,
-    ) async {
-      final mockService = _MockBatteryOptimizationService(initialStatus: false);
+    testWidgets('un-whitelisted device shows the battery step and opens the '
+        'exemption request', (tester) async {
+      final service = _MockBatteryOptimizationService(status: false);
 
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            batteryOptimizationServiceProvider.overrideWithValue(mockService),
-            nativeAdhanBridgeProvider.overrideWithValue(_MockNativeAdhanBridge()),
-          ],
-          child: const MaterialApp(
-            home: Scaffold(
-              body: BatteryOptimizationGuideSheet(),
-            ),
-          ),
-        ),
+        _sheet(service: service, bridge: _MockNativeAdhanBridge()),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Background Adhan & Battery'), findsOneWidget);
-      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+      expect(find.text('Background Adhan'), findsOneWidget);
+      expect(find.text('Step 1 of 2'), findsOneWidget);
+      expect(find.text('1. Allow Background Battery'), findsOneWidget);
 
-      expect(find.text('Direct App Info (Recommended)'), findsOneWidget);
-      expect(find.text('Open Muslim Hub App Info'), findsOneWidget);
+      expect(find.text('2. Turn On Auto-Start'), findsNothing);
+      expect(find.byIcon(Icons.verified_rounded), findsNothing);
 
-      expect(find.text('Device Auto-Start Manager'), findsOneWidget);
-      expect(find.text('Open Auto-Start / Background'), findsOneWidget);
-      expect(find.textContaining('Xiaomi / Redmi'), findsOneWidget);
+      await tester.tap(find.text('Allow Background'));
+      await tester.pumpAndSettle();
 
-      expect(find.text('System Battery Optimization List'), findsOneWidget);
-      expect(find.byIcon(Icons.help_outline_rounded), findsOneWidget);
-
-      await tester.tap(find.text('Open Auto-Start / Background'));
-      await tester.pump();
-      expect(mockService.openAutoStartCalled, isTrue);
+      expect(service.status, isTrue);
+      expect(tester.takeException(), isNull);
     });
 
-    testWidgets('renders whitelisted protected state with OEM check tip', (tester) async {
-      final mockService = _MockBatteryOptimizationService(initialStatus: true);
+    testWidgets('whitelisted OEM device shows the auto-start step with the '
+        'device-specific hint, then confirms into the protected state', (
+      tester,
+    ) async {
+      final service = _MockBatteryOptimizationService(status: true);
 
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            batteryOptimizationServiceProvider.overrideWithValue(mockService),
-            nativeAdhanBridgeProvider.overrideWithValue(_MockNativeAdhanBridge()),
-          ],
-          child: const MaterialApp(
-            home: Scaffold(
-              body: BatteryOptimizationGuideSheet(),
-            ),
-          ),
+        _sheet(service: service, bridge: _MockNativeAdhanBridge()),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('1. Allow Background Battery'), findsNothing);
+      expect(find.text('2. Turn On Auto-Start'), findsOneWidget);
+      expect(
+        find.text('Find "Muslim Hub" & switch it ON'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('On the next screen, turn ON Autostart for "Muslim Hub".'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Open Auto-Start'));
+      await tester.pumpAndSettle();
+      expect(service.openAutoStartCalled, isTrue);
+
+      await tester.tap(find.text("I've Enabled Auto-Start"));
+      await tester.pumpAndSettle();
+
+      // All steps cleared -> protected state.
+      expect(find.byIcon(Icons.verified_rounded), findsOneWidget);
+      expect(find.text('All set for on-time Adhan'), findsOneWidget);
+      expect(find.textContaining('Adhan is protected!'), findsOneWidget);
+      expect(find.text('Done'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('whitelisted non-OEM device goes straight to protected state', (
+      tester,
+    ) async {
+      final service = _MockBatteryOptimizationService(status: true);
+
+      await tester.pumpWidget(
+        _sheet(
+          service: service,
+          bridge: _MockNativeAdhanBridge(manufacturer: 'Samsung'),
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.verified_user_rounded), findsOneWidget);
-      expect(find.text('0-delay Adhan alerts guaranteed'), findsOneWidget);
-      expect(find.text('Check OEM Auto-Start Settings'), findsOneWidget);
+      expect(find.text('All set for on-time Adhan'), findsOneWidget);
+      expect(find.textContaining('Adhan is protected!'), findsOneWidget);
+      expect(find.text('2. Turn On Auto-Start'), findsNothing);
+      expect(find.text('Done'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

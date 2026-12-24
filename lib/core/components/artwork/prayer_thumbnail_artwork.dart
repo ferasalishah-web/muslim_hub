@@ -119,7 +119,7 @@ class PrayerThumbnailArtwork extends StatelessWidget {
       PrayerThumbnailType.sunset => PhosphorIcons.sunHorizonFill,
       PrayerThumbnailType.maghrib => PhosphorIcons.sunHorizonFill,
       PrayerThumbnailType.isha => PhosphorIcons.moonFill,
-      PrayerThumbnailType.tahajjud => PhosphorIcons.sparkleFill,
+      PrayerThumbnailType.tahajjud => PhosphorIcons.moonStarsFill,
     };
   }
 

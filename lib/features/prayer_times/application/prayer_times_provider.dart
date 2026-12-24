@@ -11,9 +11,18 @@ final prayerTimesProvider = Provider.family
         ..madhab = madhabFor(
           settings.asrCalculationMethod,
           settings.prayerCalcMethod,
-        )
-        ..highLatitudeRule = highLatitudeRuleFor(
-          settings.highLatitudeAdjustment,
+        );
+      parameters.highLatitudeRule = _safeHighLatitudeRule(
+        settings.highLatitudeAdjustment,
+        parameters,
+      );
+      parameters.adjustments = PrayerAdjustments(
+          fajr: settings.fajrOffset,
+          sunrise: settings.sunriseOffset,
+          dhuhr: settings.dhuhrOffset,
+          asr: settings.asrOffset,
+          maghrib: settings.maghribOffset,
+          isha: settings.ishaOffset,
         );
       final today = ref.watch(currentDayProvider);
       return PrayerTimes(
@@ -31,9 +40,18 @@ final prayerTimesForDateProvider = Provider.family
         ..madhab = madhabFor(
           settings.asrCalculationMethod,
           settings.prayerCalcMethod,
-        )
-        ..highLatitudeRule = highLatitudeRuleFor(
-          settings.highLatitudeAdjustment,
+        );
+      parameters.highLatitudeRule = _safeHighLatitudeRule(
+        settings.highLatitudeAdjustment,
+        parameters,
+      );
+      parameters.adjustments = PrayerAdjustments(
+          fajr: settings.fajrOffset,
+          sunrise: settings.sunriseOffset,
+          dhuhr: settings.dhuhrOffset,
+          asr: settings.asrOffset,
+          maghrib: settings.maghribOffset,
+          isha: settings.ishaOffset,
         );
       return PrayerTimes(
         Coordinates(location.latitude, location.longitude),
@@ -41,6 +59,19 @@ final prayerTimesForDateProvider = Provider.family
         parameters,
       );
     });
+
+HighLatitudeRule _safeHighLatitudeRule(
+  HLAdjustment method,
+  CalculationParameters params,
+) {
+  final rule = highLatitudeRuleFor(method);
+  // Interval-based methods (Umm al-Qura, Qatar) have no ishaAngle; `adhan`'s
+  // twilight_angle throws FormatException when ishaAngle is undefined.
+  if (rule == HighLatitudeRule.twilight_angle && params.ishaInterval > 0) {
+    return HighLatitudeRule.middle_of_the_night;
+  }
+  return rule;
+}
 
 HighLatitudeRule highLatitudeRuleFor(HLAdjustment method) {
   return switch (method) {

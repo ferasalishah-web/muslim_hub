@@ -5,12 +5,18 @@ class QuranData {
 
   List<Ayah>? _ayahs;
 
-  static QuranData fromJson(Map<String, dynamic> json) {
+  static QuranData fromJson(
+    Map<String, dynamic> json, {
+    Map<String, String>? indopakByVerseKey,
+  }) {
     final surahList = json["surahs"] as List<dynamic>;
     final surah = List<Surah>.generate(
       surahList.length,
-      (index) =>
-          Surah.fromJson(surahList[index] as Map<String, dynamic>, index + 1),
+      (index) => Surah.fromJson(
+        surahList[index] as Map<String, dynamic>,
+        index + 1,
+        indopakByVerseKey: indopakByVerseKey,
+      ),
     );
     return QuranData(surah: surah);
   }
@@ -37,7 +43,11 @@ class Surah {
     required this.ayahs,
   });
 
-  static Surah fromJson(Map<String, dynamic> json, int surahNumber) {
+  static Surah fromJson(
+    Map<String, dynamic> json,
+    int surahNumber, {
+    Map<String, String>? indopakByVerseKey,
+  }) {
     return Surah(
       surahNumber: surahNumber,
       name: json["name"] as String,
@@ -45,7 +55,13 @@ class Surah {
       englishNameTranslation: json["englishNameTranslation"] as String,
       revelationType: json["revelationType"] as String,
       ayahs: (json["ayahs"] as List<dynamic>)
-          .map((e) => Ayah.fromJson(e as Map<String, dynamic>, surahNumber))
+          .map(
+            (e) => Ayah.fromJson(
+              e as Map<String, dynamic>,
+              surahNumber,
+              indopakByVerseKey: indopakByVerseKey,
+            ),
+          )
           .toList(),
     );
   }
@@ -66,12 +82,19 @@ class Ayah {
     required this.surahNumber,
   });
 
-  static Ayah fromJson(Map<String, dynamic> json, int surahNumber) {
+  static Ayah fromJson(
+    Map<String, dynamic> json,
+    int surahNumber, {
+    Map<String, String>? indopakByVerseKey,
+  }) {
+    final numberInSurah = json["numberInSurah"] as int;
+    final verseKey = '$surahNumber:$numberInSurah';
+    final fallbackText = json["text"] as String;
     return Ayah(
       surahNumber: surahNumber,
       number: json["number"] as int,
-      numberInSurah: json["numberInSurah"] as int,
-      text: json["text"] as String,
+      numberInSurah: numberInSurah,
+      text: indopakByVerseKey?[verseKey] ?? fallbackText,
       juz: json["juz"] as int,
     );
   }

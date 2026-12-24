@@ -82,7 +82,7 @@ class _WuduStepTile extends StatelessWidget {
                 '${step.step.toLocalizedNumber(context)}- ${isUrdu ? step.titleUr : step.titleEn}',
                 style: TextStyle(
                   color: palette.title,
-                  fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+                  fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
                   fontSize: 15,
                   height: isUrdu ? 1.5 : 1.25,
                   fontWeight: FontWeight.w700,
@@ -105,7 +105,7 @@ class _WuduStepTile extends StatelessWidget {
           isUrdu ? step.descriptionUr : step.descriptionEn,
           style: TextStyle(
             color: palette.subtitle,
-            fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+            fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
             fontSize: 16,
             height: isUrdu ? 1.65 : 1.4,
           ),

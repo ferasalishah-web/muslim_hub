@@ -1,6 +1,6 @@
 import 'package:adhan/adhan.dart';
+import 'package:flutter/widgets.dart';
 import 'package:muslim_hub/core/components/artwork/prayer_thumbnail_artwork.dart';
-import 'package:muslim_hub/core/components/artwork/scene_artwork.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 class RakatItem {
@@ -26,7 +26,7 @@ class PrayerSolaceLogic {
       Prayer.asr => PhosphorIcons.cloudSunFill,
       Prayer.maghrib => PhosphorIcons.sunHorizonFill,
       Prayer.isha => PhosphorIcons.moonFill,
-      _ => PhosphorIcons.sparkleFill,
+      _ => PhosphorIcons.moonStarsFill,
     };
   }
 
@@ -66,16 +66,30 @@ class PrayerSolaceLogic {
     };
   }
 
-  static SceneArt getFallbackScene(Prayer prayer) {
-    return switch (prayer) {
-      Prayer.fajr => SceneArt.madinah,
-      Prayer.sunrise => SceneArt.sunrise,
-      Prayer.dhuhr => SceneArt.noon,
-      Prayer.asr => SceneArt.mosque,
-      Prayer.maghrib => SceneArt.sunset,
-      Prayer.isha => SceneArt.makkah,
-      _ => SceneArt.mosque,
-    };
+  /// Canonical device-sized [ImageProvider] shared between Home precaching and
+  /// [PrayerSolaceScreen] so [ImageCache] hits synchronously on frame 0 with
+  /// zero decode stutter or fallback flash.
+  static ImageProvider heroImageProvider(Prayer prayer, BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final cacheWidth = (size.width * dpr).round().clamp(480, 1440);
+    return ResizeImage(
+      AssetImage(getPrayerAsset(prayer)),
+      width: cacheWidth,
+    );
+  }
+
+  /// Silently decodes all 5 prayer hero images into Flutter's [ImageCache].
+  static void precacheAllHeroImages(BuildContext context) {
+    for (final p in const [
+      Prayer.fajr,
+      Prayer.dhuhr,
+      Prayer.asr,
+      Prayer.maghrib,
+      Prayer.isha,
+    ]) {
+      precacheImage(heroImageProvider(p, context), context);
+    }
   }
 
   static String getArabicName(Prayer prayer) {
@@ -111,6 +125,29 @@ class PrayerSolaceLogic {
       Prayer.maghrib => 'نمازِ مغرب (غروبِ آفتاب)',
       Prayer.isha => 'نمازِ عشاء (رات)',
       _ => 'نماز',
+    };
+  }
+
+  static String getShortPrayerName(Prayer prayer, bool isUrdu) {
+    if (isUrdu) {
+      return switch (prayer) {
+        Prayer.fajr => 'فجر',
+        Prayer.sunrise => 'طلوع',
+        Prayer.dhuhr => 'ظہر',
+        Prayer.asr => 'عصر',
+        Prayer.maghrib => 'مغرب',
+        Prayer.isha => 'عشاء',
+        _ => 'نماز',
+      };
+    }
+    return switch (prayer) {
+      Prayer.fajr => 'Fajr',
+      Prayer.sunrise => 'Sunrise',
+      Prayer.dhuhr => 'Dhuhr',
+      Prayer.asr => 'Asr',
+      Prayer.maghrib => 'Maghrib',
+      Prayer.isha => 'Isha',
+      _ => 'Prayer',
     };
   }
 

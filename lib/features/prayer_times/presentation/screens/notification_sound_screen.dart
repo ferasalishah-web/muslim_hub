@@ -6,10 +6,12 @@ import 'package:flutter_islamic_icons/flutter_islamic_icons.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:muslim_hub/core/components/cards/hub_selection_card.dart';
 import 'package:muslim_hub/core/components/hub_card.dart';
+import 'package:muslim_hub/core/components/hub_section_header.dart';
 import 'package:muslim_hub/core/components/hub_toast.dart';
 import 'package:muslim_hub/core/components/sheets/battery_optimization_guide_sheet.dart';
 import 'package:muslim_hub/core/navigation/analytics_screen_names.dart';
 import 'package:muslim_hub/core/navigation/hub_page_route.dart';
+import 'package:muslim_hub/core/design_system/hub_design_tokens.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
 import 'package:muslim_hub/core/theme/hub_physics.dart';
 import 'package:muslim_hub/core/theme/hub_spacing.dart';
@@ -145,7 +147,7 @@ class _NotificationSoundScreenState
     final titleFont = localizedFontFamily(context);
 
     final statusColor = reliability.allCorePassed
-        ? const Color(0xFF047857)
+        ? const Color(0xFF9A762A)
         : const Color(0xFFD97706);
 
     return Scaffold(
@@ -176,8 +178,9 @@ class _NotificationSoundScreenState
                         height: 48,
                         decoration: BoxDecoration(
                           color: HubColors.sagePrimary.withValues(alpha: 0.12),
-                          borderRadius:
-                              BorderRadius.circular(HubSpacing.radiusMd),
+                          borderRadius: BorderRadius.circular(
+                            HubSpacing.radiusMd,
+                          ),
                         ),
                         alignment: Alignment.center,
                         child: Icon(
@@ -260,7 +263,9 @@ class _NotificationSoundScreenState
                         activeTrackColor: palette.accent,
                         onChanged: (_) async {
                           final ok = await ref
-                              .read(prayerTimesSettingsNotifierProvider.notifier)
+                              .read(
+                                prayerTimesSettingsNotifierProvider.notifier,
+                              )
                               .toggleNotification(widget.prayerKey);
                           if (!ok && context.mounted) {
                             showHubToast(
@@ -276,16 +281,13 @@ class _NotificationSoundScreenState
                     ],
                   ),
                 ),
-                const SizedBox(height: HubSpacing.md),
+                const SizedBox(height: HubSpacing.sectionGap),
 
-                _SectionTitle(
-                  title: isUrdu
-                      ? context.loc.selectOption
-                      : context.loc.selectOption.toUpperCase(),
-                  isDark: isDark,
-                  fontFamily: titleFont,
+                HubSectionHeader(
+                  title: context.loc.selectOption,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
                 ),
-                const SizedBox(height: HubSpacing.xs),
+                const SizedBox(height: HubSpacing.sectionHeaderGap),
                 for (final sound in widget.prayerKey.availableSounds)
                   HubSelectionCard(
                     title: sound.getLabel(context),
@@ -306,15 +308,12 @@ class _NotificationSoundScreenState
                   ),
 
                 if (currentSound == NotificationSound.falahSound) ...[
-                  const SizedBox(height: HubSpacing.md),
-                  _SectionTitle(
-                    title: isUrdu
-                        ? context.loc.volumeControl
-                        : context.loc.volumeControl.toUpperCase(),
-                    isDark: isDark,
-                    fontFamily: titleFont,
+                  const SizedBox(height: HubSpacing.sectionGap),
+                  HubSectionHeader(
+                    title: context.loc.volumeControl,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
                   ),
-                  const SizedBox(height: HubSpacing.xs),
+                  const SizedBox(height: HubSpacing.sectionHeaderGap),
                   for (final volumeType in [
                     NotificationVolumeType.notification,
                     NotificationVolumeType.alarm,
@@ -409,8 +408,8 @@ class _NotificationSoundScreenState
                           reliability.allCorePassed
                               ? (isUrdu ? 'محفوظ' : '4/4 Ready')
                               : (isUrdu
-                                  ? '${reliability.passedCount}/4 چیک'
-                                  : '${reliability.passedCount}/4 Setup'),
+                                    ? '${reliability.passedCount}/4 چیک'
+                                    : '${reliability.passedCount}/4 Setup'),
                           style: TextStyle(
                             fontFamily: 'Urbanist',
                             color: statusColor,
@@ -428,7 +427,8 @@ class _NotificationSoundScreenState
                   width: double.infinity,
                   height: 48,
                   child: FilledButton.icon(
-                    onPressed: isNotificationEnabled &&
+                    onPressed:
+                        isNotificationEnabled &&
                             currentSound != NotificationSound.silent
                         ? () => _testNotification(settings)
                         : null,
@@ -436,8 +436,8 @@ class _NotificationSoundScreenState
                     label: Text(
                       _secondsLeft > 0
                           ? (isUrdu
-                              ? 'اذان $_secondsLeft سیکنڈ میں چلے گی...'
-                              : 'Ringing in ${_secondsLeft}s...')
+                                ? 'اذان $_secondsLeft سیکنڈ میں چلے گی...'
+                                : 'Ringing in ${_secondsLeft}s...')
                           : context.loc.testNotification,
                       style: TextStyle(
                         fontFamily: titleFont,
@@ -445,11 +445,12 @@ class _NotificationSoundScreenState
                       ),
                     ),
                     style: FilledButton.styleFrom(
-                      backgroundColor: HubColors.sagePrimary,
-                      foregroundColor: Colors.white,
+                      backgroundColor: HubDesignTokens.primaryButtonBg(isDark),
+                      foregroundColor: HubDesignTokens.primaryButtonFg(isDark),
                       shape: RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.circular(HubSpacing.radiusMd),
+                        borderRadius: BorderRadius.circular(
+                          HubSpacing.radiusMd,
+                        ),
                       ),
                     ),
                   ),
@@ -457,35 +458,6 @@ class _NotificationSoundScreenState
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({
-    required this.title,
-    required this.isDark,
-    required this.fontFamily,
-  });
-
-  final String title;
-  final bool isDark;
-  final String fontFamily;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontFamily: fontFamily,
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
-          color: HubColors.textMuted(isDark),
-          letterSpacing: 1.1,
         ),
       ),
     );

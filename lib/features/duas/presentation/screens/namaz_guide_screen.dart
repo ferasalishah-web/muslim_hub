@@ -1,10 +1,12 @@
 import 'package:flutter/cupertino.dart';
+import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:flutter/material.dart';
 import 'package:muslim_hub/core/components/hub_app_bar.dart';
 import 'package:muslim_hub/core/components/hub_badge.dart';
 import 'package:muslim_hub/core/components/hub_card.dart';
+import 'package:muslim_hub/core/components/hub_editorial_card.dart';
+import 'package:muslim_hub/core/components/hub_icon_badge.dart';
 import 'package:muslim_hub/core/components/hub_segmented_tab_bar.dart';
-import 'package:muslim_hub/core/components/hub_touch_feedback.dart';
 import 'package:muslim_hub/core/components/motion/hub_staggered_entrance.dart';
 import 'package:muslim_hub/core/navigation/app_routes.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
@@ -52,7 +54,7 @@ class _NamazGuideScreenState extends State<NamazGuideScreen> {
       child: Scaffold(
         backgroundColor: palette.background,
         appBar: HubAppBar(
-          title: isUrdu ? 'مکمل نماز گائیڈ' : 'Complete Namaz Guide',
+          title: isUrdu ? 'نماز گائیڈ' : 'Namaz Guide',
           palette: palette,
           showBackButton: true,
           actions: [
@@ -260,7 +262,7 @@ class _JanazahTab extends StatelessWidget {
                     style: TextStyle(
                       color: HubColors.textSecondary(isDark),
                       fontFamily: isUrdu
-                          ? 'Noto Nastaliq Urdu'
+                          ? urduFontFamily
                           : 'Urbanist',
                       fontSize: 13.5,
                       height: isUrdu ? 1.6 : 1.4,
@@ -348,17 +350,19 @@ class _SpecialPrayersTab extends StatelessWidget {
       physics: kHubScrollPhysics,
       padding: EdgeInsets.fromLTRB(12, 12, 12, bottomPadding),
       itemCount: kSpecialPrayerSteps.length,
-      itemBuilder: (context, index) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: WorshipStepCard(
-          key: ValueKey('special_prayer_step_${index + 1}'),
-          step: kSpecialPrayerSteps[index],
-          number: index + 1,
-          isUrdu: isUrdu,
-          arabicFontSize: arabicFontSize,
-          showTransliteration: showTransliteration,
-        ),
-      ),
+      itemBuilder: (context, index) {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: WorshipStepCard(
+            key: ValueKey('special_prayer_step_${index + 1}'),
+            step: kSpecialPrayerSteps[index],
+            number: index + 1,
+            isUrdu: isUrdu,
+            arabicFontSize: arabicFontSize,
+            showTransliteration: showTransliteration,
+          ),
+        );
+      },
     );
   }
 }
@@ -391,7 +395,7 @@ class _RakatBreakdownStrip extends StatelessWidget {
                   isUrdu ? item.nameUr : item.nameEn,
                   style: TextStyle(
                     color: HubColors.accentText(isDark),
-                    fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+                    fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
                     fontSize: 12.5,
                     height: isUrdu ? 1.5 : 1.25,
                     fontWeight: FontWeight.w700,
@@ -402,7 +406,7 @@ class _RakatBreakdownStrip extends StatelessWidget {
                   isUrdu ? item.breakdownUr : item.breakdownEn,
                   style: TextStyle(
                     color: HubColors.textSecondary(isDark),
-                    fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+                    fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
                     fontSize: 11.5,
                     height: isUrdu ? 1.5 : 1.25,
                     fontWeight: FontWeight.w500,
@@ -423,29 +427,40 @@ class _WuduTile extends StatelessWidget {
   final bool isUrdu;
 
   @override
-  Widget build(BuildContext context) => HubTouchFeedback(
-    onTap: () => Navigator.of(context).pushNamed(AppRoutes.wuduProcedure),
-    borderRadius: BorderRadius.circular(HubSpacing.radiusLg),
-    child: Container(
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final fontFamily = isUrdu ? urduFontFamily : 'Urbanist';
+
+    return HubEditorialCard(
       key: const ValueKey('wudu_guide_tile'),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: palette.selectedCard,
-        borderRadius: BorderRadius.circular(HubSpacing.radiusLg),
-      ),
+      tone: HubEditorialTone.parchment,
+      borderRadius: HubSpacing.radiusCard,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      onTap: () => Navigator.of(context).pushNamed(AppRoutes.wuduProcedure),
       child: Row(
         children: [
+          const HubIconBadge(
+            icon: PhosphorIcons.drop,
+            size: 40,
+            iconSize: 19,
+            borderRadius: 12,
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   isUrdu ? 'وضو کا طریقہ' : 'Wudu Guide',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: palette.selectedTitle,
-                    fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
-                    fontSize: 16,
+                    color: HubColors.textPrimary(isDark),
+                    fontFamily: fontFamily,
+                    fontSize: 15,
                     fontWeight: FontWeight.w700,
+                    height: isUrdu ? 1.45 : 1.2,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -453,24 +468,30 @@ class _WuduTile extends StatelessWidget {
                   isUrdu
                       ? 'نماز سے پہلے وضو کے مرحلہ وار طریقے'
                       : 'Step-by-step ablution before prayer',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: palette.selectedSubtitle,
-                    fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
-                    fontSize: 13,
+                    color: HubColors.textSecondary(isDark),
+                    fontFamily: fontFamily,
+                    fontSize: 12.5,
+                    height: isUrdu ? 1.4 : 1.25,
                   ),
                 ),
               ],
             ),
           ),
+          const SizedBox(width: 8),
           Icon(
-            CupertinoIcons.chevron_forward,
-            color: palette.selectedTitle,
-            size: 18,
+            isUrdu
+                ? CupertinoIcons.chevron_back
+                : CupertinoIcons.chevron_forward,
+            color: HubColors.textMuted(isDark),
+            size: 16,
           ),
         ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 List<WorshipGuideStep> _buildWuduSteps() {

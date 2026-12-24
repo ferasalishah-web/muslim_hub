@@ -57,7 +57,15 @@ class ForegroundPrayerService {
     final now = DateTime.now();
     final params = calculationParametersFor(settings.prayerCalcMethod)
       ..madhab = madhabFor(settings.asrCalculationMethod, settings.prayerCalcMethod)
-      ..highLatitudeRule = highLatitudeRuleFor(settings.highLatitudeAdjustment);
+      ..highLatitudeRule = highLatitudeRuleFor(settings.highLatitudeAdjustment)
+      ..adjustments = PrayerAdjustments(
+        fajr: settings.fajrOffset,
+        sunrise: settings.sunriseOffset,
+        dhuhr: settings.dhuhrOffset,
+        asr: settings.asrOffset,
+        maghrib: settings.maghribOffset,
+        isha: settings.ishaOffset,
+      );
 
     final prayerTimes = PrayerTimes(
       Coordinates(location.latitude, location.longitude),

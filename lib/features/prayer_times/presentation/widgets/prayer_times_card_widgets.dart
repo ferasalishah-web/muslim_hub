@@ -1,5 +1,7 @@
 import 'package:adhan/adhan.dart';
 import 'package:flutter/material.dart';
+import 'package:muslim_hub/core/components/hub_section_header.dart';
+import 'package:muslim_hub/core/components/hub_status_beacon.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:muslim_hub/core/components/artwork/prayer_thumbnail_artwork.dart';
 import 'package:muslim_hub/core/components/hub_touch_feedback.dart';
@@ -53,11 +55,11 @@ class PrayerTimeCard extends ConsumerWidget {
         settings.notificationSettings[item.notifKey!] == true;
     final format = settings.timeFormat;
 
-    final activeBorder =
-        HubColors.sagePrimary.withValues(alpha: isDark ? 0.45 : 0.35);
+    final gold = HubColors.goldIcon(isDark);
+    final activeBorder = HubColors.goldBorder(isDark);
     final activeBg = isDark
-        ? const Color(0xFF141C18)
-        : const Color(0xFFF4F9F6);
+        ? const Color(0xFF1F1C17)
+        : const Color(0xFFF5EFE4);
 
     return HubTouchFeedback(
       onTap: onTap,
@@ -72,19 +74,8 @@ class PrayerTimeCard extends ConsumerWidget {
             color: active
                 ? activeBorder
                 : HubColors.borderSubtle(isDark),
-            width: active ? 1.4 : 1,
+            width: active ? 1.3 : 1,
           ),
-          boxShadow: active
-              ? [
-                  BoxShadow(
-                    color: HubColors.sagePrimary.withValues(
-                      alpha: isDark ? 0.20 : 0.08,
-                    ),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ]
-              : null,
         ),
         clipBehavior: Clip.antiAlias,
         child: Padding(
@@ -107,11 +98,7 @@ class PrayerTimeCard extends ConsumerWidget {
                         Text(
                           item.name,
                           style: TextStyle(
-                            color: active
-                                ? (isDark
-                                    ? const Color(0xFF6EE7B7)
-                                    : HubColors.sagePrimary)
-                                : palette.title,
+                            color: active ? gold : palette.title,
                             fontFamily: localizedFontFamily(context),
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
@@ -119,22 +106,9 @@ class PrayerTimeCard extends ConsumerWidget {
                         ),
                         if (active) ...[
                           const SizedBox(width: 8),
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: isDark
-                                  ? const Color(0xFF6EE7B7)
-                                  : HubColors.sagePrimary,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: HubColors.sagePrimary
-                                      .withValues(alpha: 0.5),
-                                  blurRadius: 4,
-                                ),
-                              ],
-                            ),
+                          HubStatusBeacon(
+                            color: gold,
+                            size: 7.5,
                           ),
                         ],
                       ],
@@ -150,10 +124,7 @@ class PrayerTimeCard extends ConsumerWidget {
                               ),
                         style: TextStyle(
                           color: active
-                              ? (isDark
-                                  ? const Color(0xFFD1FAE5)
-                                  : HubColors.sagePrimary
-                                      .withValues(alpha: 0.85))
+                              ? HubColors.textPrimary(isDark)
                               : palette.subtitle,
                           fontFamily: 'Urbanist',
                           fontSize: 14,
@@ -172,11 +143,7 @@ class PrayerTimeCard extends ConsumerWidget {
                   tooltip: context.loc.notification,
                   icon: Icon(
                     enabled ? CupertinoIcons.bell_fill : CupertinoIcons.bell,
-                    color: active
-                        ? (isDark
-                            ? const Color(0xFF6EE7B7)
-                            : HubColors.sagePrimary)
-                        : palette.title,
+                    color: active ? gold : palette.title,
                     size: 20,
                   ),
                 ),
@@ -202,14 +169,9 @@ class SectionLabel extends StatelessWidget {
   final SettingsPalette palette;
 
   @override
-  Widget build(BuildContext context) => Text(
-    title,
-    style: TextStyle(
-      color: palette.title,
-      fontFamily: localizedFontFamily(context),
-      fontSize: 15,
-      fontWeight: FontWeight.w600,
-    ),
+  Widget build(BuildContext context) => HubSectionHeader(
+    title: title,
+    padding: EdgeInsets.zero,
   );
 }
 

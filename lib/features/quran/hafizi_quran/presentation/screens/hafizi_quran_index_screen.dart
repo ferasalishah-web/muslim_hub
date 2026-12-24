@@ -1,22 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:muslim_hub/core/components/center_loading_view.dart';
 import 'package:muslim_hub/core/components/hub_app_bar.dart';
+import 'package:muslim_hub/core/components/hub_bottom_sheet.dart';
 import 'package:muslim_hub/core/components/hub_segmented_tab_bar.dart';
-import 'package:muslim_hub/core/components/hub_touch_feedback.dart';
 import 'package:muslim_hub/core/components/motion/hub_staggered_entrance.dart';
 import 'package:muslim_hub/core/extensions/number_localization.dart';
 import 'package:muslim_hub/core/navigation/app_routes.dart';
+import 'package:muslim_hub/core/theme/hub_physics.dart';
 import 'package:muslim_hub/core/theme/hub_spacing.dart';
 import 'package:muslim_hub/data/providers/surah_info_provider.dart';
 import 'package:muslim_hub/features/quran/application/juz_names_provider.dart';
 import 'package:muslim_hub/features/quran/presentation/widgets/quran_bookmarks_tab.dart';
+import 'package:muslim_hub/features/quran/presentation/widgets/quran_daily_surahs_strip.dart';
+import 'package:muslim_hub/features/quran/presentation/widgets/quran_resume_banner_card.dart';
 import 'package:muslim_hub/features/quran/hafizi_quran/domain/hafizi_quran_labels.dart';
 import 'package:muslim_hub/features/quran/hafizi_quran/application/hafizi_bookmarks_service.dart';
 import 'package:muslim_hub/features/quran/hafizi_quran/data/hafizi_quran_data.dart';
 import 'package:muslim_hub/features/quran/hafizi_quran/presentation/widgets/hifz_routine_strip.dart';
-import 'package:muslim_hub/features/quran/hafizi_quran/presentation/widgets/hafizi_mushaf_download_card.dart';
 import 'package:muslim_hub/features/quran/application/surah_names_provider.dart';
+import 'package:muslim_hub/features/quran/presentation/widgets/hub_surah_list_card.dart';
 import 'package:muslim_hub/features/settings/presentation/widgets/settings_palette.dart';
 import 'package:muslim_hub/features/settings/presentation/widgets/settings_picker.dart';
 import 'package:muslim_hub/l10n/app_localization_ext.dart';
@@ -42,11 +46,27 @@ class HafiziQuranIndexScreen extends ConsumerStatefulWidget {
 class _HafiziQuranIndexScreenState
     extends ConsumerState<HafiziQuranIndexScreen> {
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+  bool _isSearching = false;
 
   @override
   void dispose() {
     _search.dispose();
+    _searchFocus.dispose();
     super.dispose();
+  }
+
+  void _openSearch() {
+    setState(() => _isSearching = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocus.requestFocus();
+    });
+  }
+
+  void _closeSearch() {
+    _search.clear();
+    _searchFocus.unfocus();
+    setState(() => _isSearching = false);
   }
 
   void _onSelect(HafiziPagePosition position) {
@@ -65,11 +85,6 @@ class _HafiziQuranIndexScreenState
     final palette = SettingsPalette.of(context);
     final quranAsync = ref.watch(sixteenLineQuranProvider);
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
-    final labelStyle = TextStyle(
-      fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
-      fontWeight: FontWeight.w600,
-      fontSize: 15,
-    );
 
     final title = widget.standalone
         ? HafiziQuranLabels.title(context)
@@ -83,15 +98,14 @@ class _HafiziQuranIndexScreenState
           return ListenableBuilder(
             listenable: Listenable.merge([_search, tabController]),
             builder: (context, child) {
-              final hasSearch = _search.text.isNotEmpty;
+              final hasSearch = _isSearching || _search.text.isNotEmpty;
               final onSubTab = tabController.index != 0;
               return PopScope(
                 canPop: !hasSearch && !onSubTab,
                 onPopInvokedWithResult: (didPop, _) {
                   if (didPop) return;
                   if (hasSearch) {
-                    _search.clear();
-                    FocusManager.instance.primaryFocus?.unfocus();
+                    _closeSearch();
                   } else if (onSubTab) {
                     tabController.animateTo(0);
                   }
@@ -103,8 +117,57 @@ class _HafiziQuranIndexScreenState
         backgroundColor: palette.background,
         appBar: HubAppBar(
           title: title,
-          subtitle: widget.standalone ? HafiziQuranLabels.subtitle(context) : null,
+          subtitle: (!_isSearching && widget.standalone)
+              ? HafiziQuranLabels.subtitle(context)
+              : null,
+          titleWidget: _isSearching
+              ? TextField(
+                  key: const ValueKey('sixteen-line-search'),
+                  controller: _search,
+                  focusNode: _searchFocus,
+                  autofocus: true,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (raw) {
+                    final data = quranAsync.asData?.value;
+                    if (data == null) return;
+                    final page = _Query(raw, data.pageCount).page;
+                    if (page != null) {
+                      _onSelect(HafiziPagePosition(page));
+                    }
+                  },
+                  style: TextStyle(
+                    fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
+                    fontSize: 15,
+                    color: palette.title,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: context.loc.sixteenLineSearchHint,
+                    hintStyle: TextStyle(
+                      fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
+                      fontSize: 14,
+                      color: palette.subtitle,
+                    ),
+                    border: InputBorder.none,
+                    isDense: true,
+                  ),
+                )
+              : null,
           palette: palette,
+          actions: [
+            IconButton(
+              key: const ValueKey('sixteen-line-search-toggle'),
+              icon: Icon(
+                _isSearching ? Icons.close_rounded : Icons.search_rounded,
+                size: 22,
+              ),
+              tooltip: _isSearching
+                  ? (isUrdu ? 'تلاش بند کریں' : 'Close Search')
+                  : (isUrdu ? 'تلاش کریں' : 'Search'),
+              color: palette.title,
+              onPressed: _isSearching ? _closeSearch : _openSearch,
+            ),
+            const SizedBox(width: 4),
+          ],
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(52),
             child: Padding(
@@ -130,80 +193,68 @@ class _HafiziQuranIndexScreenState
           ),
         ),
         body: switch (quranAsync) {
-          AsyncData(:final value) => Column(
-              children: [
-                if (widget.standalone) ...[
-                  _ResumeHeader(
-                    currentPage: widget.currentPage,
-                    quran: value,
-                    palette: palette,
-                    onTap: () => _onSelect(HafiziPagePosition(widget.currentPage)),
-                  ),
-                  HifzRoutineStrip(
-                    quran: value,
-                    currentPage: widget.currentPage,
-                    palette: palette,
-                    onOpenPage: (p) => _onSelect(HafiziPagePosition(p)),
-                  ),
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(12, 10, 12, 0),
-                    child: HafiziMushafDownloadCard(compact: true),
-                  ),
-                ],
-                _SearchField(
-                  controller: _search,
-                  pageCount: value.pageCount,
-                  palette: palette,
-                  onSubmittedPage: (page) => _onSelect(HafiziPagePosition(page)),
-                ),
-                Expanded(
-                  child: ValueListenableBuilder(
-                    valueListenable: _search,
-                    builder: (context, search, _) {
-                      final query = _Query(search.text, value.pageCount);
-                      return TabBarView(
-                        children: [
-                          _SurahList(
-                            quran: value,
-                            query: query,
-                            currentPage: widget.currentPage,
-                            palette: palette,
-                            onSelect: _onSelect,
-                          ),
-                          _JuzList(
-                            quran: value,
-                            query: query,
-                            currentPage: widget.currentPage,
-                            palette: palette,
-                            onSelect: _onSelect,
-                          ),
-                          _BookmarksList(
-                            query: query,
-                            palette: palette,
-                            onSelect: _onSelect,
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: SafeArea(
-                    top: false,
-                    child: Text(
-                      context.loc.sixteenLineCredit,
-                      key: const ValueKey('sixteen-line-credit'),
-                      textAlign: TextAlign.center,
-                      style: labelStyle.copyWith(
-                        color: palette.subtitle,
-                        fontWeight: FontWeight.w400,
-                        fontSize: 12,
-                      ),
+          AsyncData(:final value) => NestedScrollView(
+              physics: kHubScrollPhysics,
+              headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                if (widget.standalone && !_isSearching)
+                  SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 8),
+                        _ResumeHeader(
+                          currentPage: widget.currentPage,
+                          quran: value,
+                          palette: palette,
+                          onTap: () =>
+                              _onSelect(HafiziPagePosition(widget.currentPage)),
+                        ),
+                        const SizedBox(height: 12),
+                        QuranDailySurahsStrip(
+                          onSelectSurah: (surahNumber) =>
+                              _onSelect(value.surahStart(surahNumber)),
+                        ),
+                        const SizedBox(height: 4),
+                        HifzRoutineStrip(
+                          quran: value,
+                          currentPage: widget.currentPage,
+                          palette: palette,
+                          onOpenPage: (p) => _onSelect(HafiziPagePosition(p)),
+                        ),
+                        const SizedBox(height: 6),
+                      ],
                     ),
                   ),
-                ),
               ],
+              body: ValueListenableBuilder(
+                valueListenable: _search,
+                builder: (context, search, _) {
+                  final query = _Query(search.text, value.pageCount);
+                  return TabBarView(
+                    children: [
+                      _SurahList(
+                        quran: value,
+                        query: query,
+                        currentPage: widget.currentPage,
+                        palette: palette,
+                        onSelect: _onSelect,
+                      ),
+                      _JuzList(
+                        quran: value,
+                        query: query,
+                        currentPage: widget.currentPage,
+                        palette: palette,
+                        onSelect: _onSelect,
+                      ),
+                      _BookmarksList(
+                        query: query,
+                        palette: palette,
+                        onSelect: _onSelect,
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
           _ => CenterLoadingView(color: palette.accent),
         },
@@ -249,18 +300,34 @@ class _BookmarksList extends ConsumerWidget {
 
     return ListView.separated(
       key: const ValueKey('sixteen-line-bookmarks-list'),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
       itemCount: filtered.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (_, index) {
         final bookmark = filtered[index];
-        return HafiziBookmarkCard(
-          bookmark: bookmark,
-          palette: palette,
-          onOpen: () => onSelect(HafiziPagePosition(bookmark.page)),
-          onRemove: () => ref
-              .read(sixteenLineBookmarksProvider.notifier)
-              .removeBookmark(bookmark.page),
+        final printedPage = bookmark.page + 1;
+        return HubSurahListCard(
+          key: ValueKey('sixteen-line-bookmark-${bookmark.page}'),
+          surahNumber: printedPage,
+          title: bookmark.surahName,
+          customSubtitle:
+              '${context.loc.juz} ${bookmark.juzNumber.toLocalizedNumber(context)}',
+          pageLabel: context.loc.sixteenLinePageNumber(
+            printedPage.toLocalizedNumber(context),
+          ),
+          arabicName: '',
+          onTap: () => onSelect(HafiziPagePosition(bookmark.page)),
+          trailing: IconButton(
+            tooltip: isUrdu ? 'نشانی ہٹائیں' : 'Remove Bookmark',
+            icon: Icon(
+              Icons.bookmark_rounded,
+              color: palette.accent,
+              size: 22,
+            ),
+            onPressed: () => ref
+                .read(sixteenLineBookmarksProvider.notifier)
+                .removeBookmark(bookmark.page),
+          ),
         );
       },
     );
@@ -290,61 +357,28 @@ class _ResumeHeader extends ConsumerWidget {
         : (surahs.isNotEmpty && surahNum <= surahs.length
             ? surahs[surahNum - 1].englishName
             : 'Surah $surahNum');
+    final rawArabic = (surahs.isNotEmpty && surahNum <= surahs.length)
+        ? surahs[surahNum - 1].name
+        : '';
     final juzNum = quran.juzForPage(currentPage);
     final pageStr = currentPage.toLocalizedNumber(context);
+    final juzDisplay = juzNum.toLocalizedNumber(context);
+    final progress = (currentPage / quran.pageCount).clamp(0.01, 1.0);
+    final percentDisplay = (progress * 100).round().toLocalizedNumber(context);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-      child: HubTouchFeedback(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: QuranResumeBannerCard(
+        eyebrow: isUrdu
+            ? 'پڑھنا جاری رکھیں · صفحہ $pageStr'
+            : 'Resume Reading · Page $pageStr',
+        title: surahName,
+        subtitle: isUrdu
+            ? 'پارہ $juzDisplay از ۳۰ · $percentDisplay%'
+            : 'Juz $juzDisplay of 30 · $percentDisplay%',
+        arabicTitle: rawArabic,
+        progress: progress,
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          decoration: BoxDecoration(
-            color: palette.card,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: palette.accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(Icons.menu_book_rounded, color: palette.accent, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      isUrdu ? 'پڑھنا جاری رکھیں' : 'Resume Reading',
-                      style: TextStyle(
-                        color: palette.title,
-                        fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      '$surahName · ${context.loc.juz} $juzNum · ${context.loc.sixteenLinePageNumber(pageStr)}',
-                      style: TextStyle(
-                        color: palette.subtitle,
-                        fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.arrow_forward_ios_rounded, size: 14, color: palette.subtitle),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -418,65 +452,6 @@ String _searchKey(String text) {
   return key;
 }
 
-class _SearchField extends StatelessWidget {
-  const _SearchField({
-    required this.controller,
-    required this.pageCount,
-    required this.palette,
-    required this.onSubmittedPage,
-  });
-
-  final TextEditingController controller;
-  final int pageCount;
-  final SettingsPalette palette;
-  final ValueChanged<int> onSubmittedPage;
-
-  @override
-  Widget build(BuildContext context) {
-    final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
-    final font = isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist';
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-      child: ValueListenableBuilder(
-        valueListenable: controller,
-        builder: (context, value, _) => TextField(
-          key: const ValueKey('sixteen-line-search'),
-          controller: controller,
-          textInputAction: TextInputAction.go,
-          onSubmitted: (text) {
-            final page = _Query(text, pageCount).page;
-            if (page != null) {
-              onSubmittedPage(page);
-            }
-          },
-          style: TextStyle(color: palette.title, fontFamily: font),
-          decoration: InputDecoration(
-            isDense: true,
-            filled: true,
-            fillColor: palette.card,
-            prefixIcon: Icon(Icons.search_rounded, color: palette.subtitle),
-            suffixIcon: value.text.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: MaterialLocalizations.of(
-                      context,
-                    ).deleteButtonTooltip,
-                    onPressed: controller.clear,
-                    icon: Icon(Icons.close_rounded, color: palette.subtitle),
-                  ),
-            hintText: context.loc.sixteenLineSearchHint,
-            hintStyle: TextStyle(color: palette.subtitle, fontFamily: font),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide.none,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// A list of results, led by the typed page when there is one.
 class _Results extends StatelessWidget {
   const _Results({
@@ -516,7 +491,7 @@ class _Results extends StatelessWidget {
           textAlign: TextAlign.center,
           style: TextStyle(
             color: palette.subtitle,
-            fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+            fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
             fontSize: 15,
           ),
         ),
@@ -566,18 +541,24 @@ class _SurahList extends ConsumerWidget {
             surah.name,
             SurahNamesProvider.getUrduName(surah.number),
           ]))
-            SettingsPickerTile(
+            HubSurahListCard(
               key: ValueKey('sixteen-line-surah-${surah.number}'),
-              title:
-                  '${surah.number.toLocalizedNumber(context)}. '
-                  '${isUrdu ? SurahNamesProvider.getUrduName(surah.number) : surah.englishName}',
-              subtitle: context.loc.sixteenLinePageNumber(
+              surahNumber: surah.number,
+              title: isUrdu
+                  ? SurahNamesProvider.getUrduName(surah.number)
+                  : surah.englishName,
+              meaning: isUrdu
+                  ? SurahNamesProvider.getUrduMeaning(surah.number)
+                  : surah.englishNameTranslation,
+              revelationType: surah.revelationType,
+              verseCount: surah.numberOfAyahs,
+              arabicName: surah.name,
+              pageLabel: context.loc.sixteenLinePageNumber(
                 quran.surahStartPages[surah.number - 1].toLocalizedNumber(
                   context,
                 ),
               ),
-              selected: surah.number == current,
-              palette: palette,
+              isActive: surah.number == current,
               onTap: () => onSelect(quran.surahStart(surah.number)),
             ),
       ],
@@ -615,16 +596,20 @@ class _JuzList extends StatelessWidget {
             JuzNamesProvider.getUrduName(number),
             JuzNamesProvider.getArabicName(number),
           ]))
-            SettingsPickerTile(
+            HubSurahListCard(
               key: ValueKey('sixteen-line-juz-$number'),
-              title:
-                  '${number.toLocalizedNumber(context)}. '
-                  '${isUrdu ? JuzNamesProvider.getUrduName(number) : JuzNamesProvider.getEnglishName(number)}',
-              subtitle: context.loc.sixteenLinePageNumber(
+              surahNumber: number,
+              title: isUrdu
+                  ? JuzNamesProvider.getUrduName(number)
+                  : JuzNamesProvider.getEnglishName(number),
+              customSubtitle: isUrdu
+                  ? JuzNamesProvider.getUrduOrdinalName(number)
+                  : '${context.loc.juz} $number',
+              pageLabel: context.loc.sixteenLinePageNumber(
                 quran.juzStartPages[number - 1].toLocalizedNumber(context),
               ),
-              selected: number == current,
-              palette: palette,
+              arabicName: JuzNamesProvider.getArabicName(number),
+              isActive: number == current,
               onTap: () => _pickQuarter(context, number),
             ),
       ],
@@ -633,59 +618,31 @@ class _JuzList extends StatelessWidget {
 
   /// Asks which part of [juz] to open, then opens it.
   Future<void> _pickQuarter(BuildContext context, int juz) async {
-    final position = await showDialog<HafiziPagePosition>(
-      context: context,
-      builder: (context) =>
-          _JuzQuarterDialog(quran: quran, juz: juz, palette: palette),
-    );
-    if (position != null) onSelect(position);
-  }
-}
-
-/// The juz's start, quarter, half and three quarter marks, each with its
-/// page. Pops with the one tapped.
-class _JuzQuarterDialog extends StatelessWidget {
-  const _JuzQuarterDialog({
-    required this.quran,
-    required this.juz,
-    required this.palette,
-  });
-
-  final HafiziQuranData quran;
-  final int juz;
-  final SettingsPalette palette;
-
-  @override
-  Widget build(BuildContext context) {
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
     final loc = context.loc;
     final name = isUrdu
         ? JuzNamesProvider.getUrduName(juz)
         : JuzNamesProvider.getEnglishName(juz);
-    return Dialog(
-      backgroundColor: palette.background,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(HubSpacing.radiusCard)),
+    final position = await HubBottomSheet.show<HafiziPagePosition>(
+      context: context,
+      title: '${loc.juz} ${juz.toLocalizedNumber(context)} · $name',
+      subtitle: isUrdu
+          ? 'پارے کا مطلوبہ حصہ منتخب کریں'
+          : 'Choose where to begin reading',
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+        padding: const EdgeInsets.fromLTRB(
+          HubSpacing.lg,
+          HubSpacing.md,
+          HubSpacing.lg,
+          HubSpacing.xl,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              '${loc.juz} ${juz.toLocalizedNumber(context)} · $name',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: palette.title,
-                fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
-                fontSize: 17,
-                height: 1.3,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 14),
             for (final quarter in JuzQuarter.values) ...[
               if (quarter != JuzQuarter.start) const SizedBox(height: 8),
-              SettingsPickerTile(
+              HubSheetOptionTile(
                 key: ValueKey('sixteen-line-juz-$juz-${quarter.name}'),
                 title: switch (quarter) {
                   JuzQuarter.start => loc.sixteenLineJuzStart,
@@ -700,7 +657,6 @@ class _JuzQuarterDialog extends StatelessWidget {
                       .toLocalizedNumber(context),
                 ),
                 selected: false,
-                palette: palette,
                 onTap: () =>
                     Navigator.of(context).pop(quran.juzQuarter(juz, quarter)),
               ),
@@ -709,5 +665,6 @@ class _JuzQuarterDialog extends StatelessWidget {
         ),
       ),
     );
+    if (position != null) onSelect(position);
   }
 }

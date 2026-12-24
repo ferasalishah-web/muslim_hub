@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:muslim_hub/core/di/di_container.dart';
 import 'package:muslim_hub/core/navigation/app_routes.dart';
@@ -10,7 +11,10 @@ import 'package:muslim_hub/l10n/app_localization_ext.dart';
 import 'package:muslim_hub/features/settings/presentation/widgets/settings_palette.dart';
 import 'package:muslim_hub/features/quran/presentation/screens/quran_reader_screen.dart';
 import 'package:muslim_hub/features/quran/application/quran_audio_controller.dart';
+import 'package:muslim_hub/features/quran/presentation/widgets/hub_surah_list_card.dart';
 import 'package:muslim_hub/features/quran/presentation/widgets/quran_bookmarks_tab.dart';
+import 'package:muslim_hub/features/quran/presentation/widgets/quran_daily_surahs_strip.dart';
+import 'package:muslim_hub/features/quran/presentation/widgets/quran_resume_banner_card.dart';
 import 'package:muslim_hub/features/quran/presentation/widgets/quran_player_layout.dart';
 import 'package:muslim_hub/core/components/center_loading_view.dart';
 import 'package:muslim_hub/core/components/hub_app_bar.dart';
@@ -19,6 +23,7 @@ import 'package:muslim_hub/core/extensions/number_localization.dart';
 import 'package:muslim_hub/features/quran/application/juz_names_provider.dart';
 import 'package:muslim_hub/features/quran/application/surah_names_provider.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
+import 'package:muslim_hub/core/utils/test_environment.dart';
 import 'package:muslim_hub/core/theme/hub_physics.dart';
 import 'package:muslim_hub/core/components/hub_touch_feedback.dart';
 
@@ -139,28 +144,93 @@ class ReadQuranHomeScreen extends HookConsumerWidget {
                 query: searchState.searchQuery,
               );
             }
-            return TabBarView(
-              children: [
-                _buildSurahList(
-                  context,
-                  quranData,
-                  palette,
-                  ref: ref,
-                  player: player,
+            final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
+            final resumeSurahNum =
+                (player.playbackScope == QuranPlaybackScope.surah &&
+                    player.activePlaybackNumber != null)
+                ? player.activePlaybackNumber!
+                : (quranData.surah.isNotEmpty
+                      ? quranData.surah.first.surahNumber
+                      : 1);
+            final resumeSurah = quranData.surah
+                .where((s) => s.surahNumber == resumeSurahNum)
+                .firstOrNull;
+
+            void openSurahByNumber(int surahNumber) {
+              final target = quranData.surah
+                  .where((s) => s.surahNumber == surahNumber)
+                  .firstOrNull;
+              if (target == null) return;
+              di.appRouter.pushNamed(
+                AppRoutes.quranDetails,
+                arguments: QuranDetailsArgs(
+                  SurahQuranDetailArgs(target, quranData.ayahs),
                 ),
-                _buildJuzList(
-                  context,
-                  quranData,
-                  palette,
-                  ref: ref,
-                  player: player,
-                ),
-                QuranBookmarksTab(
-                  quranData: quranData,
-                  palette: palette,
-                  padding: _contentPadding(playerVisible: player.isVisible),
+              );
+            }
+
+            return NestedScrollView(
+              physics: kHubScrollPhysics,
+              headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (resumeSurah != null) ...[
+                        const SizedBox(height: 8),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: QuranResumeBannerCard(
+                            key: const ValueKey('read-quran-resume-banner'),
+                            eyebrow: isUrdu
+                                ? 'پڑھنا جاری رکھیں · سورۃ ${resumeSurah.surahNumber.toLocalizedNumber(context)}'
+                                : 'Resume Reading · Surah ${resumeSurah.surahNumber}',
+                            title: isUrdu
+                                ? SurahNamesProvider.getUrduName(
+                                    resumeSurah.surahNumber,
+                                  )
+                                : resumeSurah.englishName,
+                            subtitle: isUrdu
+                                ? '${resumeSurah.ayahs.length.toLocalizedNumber(context)} آیات'
+                                : '${resumeSurah.ayahs.length} Verses',
+                            arabicTitle: resumeSurah.name,
+                            onTap: () =>
+                                openSurahByNumber(resumeSurah.surahNumber),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      QuranDailySurahsStrip(
+                        onSelectSurah: openSurahByNumber,
+                      ),
+                      const SizedBox(height: 6),
+                    ],
+                  ),
                 ),
               ],
+              body: TabBarView(
+                children: [
+                  _buildSurahList(
+                    context,
+                    quranData,
+                    palette,
+                    ref: ref,
+                    player: player,
+                  ),
+                  _buildJuzList(
+                    context,
+                    quranData,
+                    palette,
+                    ref: ref,
+                    player: player,
+                  ),
+                  QuranBookmarksTab(
+                    quranData: quranData,
+                    palette: palette,
+                    padding: _contentPadding(playerVisible: player.isVisible),
+                  ),
+                ],
+              ),
             );
           },
           error: (err, trace) => Center(
@@ -192,18 +262,18 @@ class ReadQuranHomeScreen extends HookConsumerWidget {
           ref.read(quranSearchProvider.notifier).updateQuery(value),
       style: TextStyle(
         color: palette.title,
-        fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+        fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
         fontSize: 16,
         fontWeight: FontWeight.w500,
       ),
 
       cursorColor: palette.accent,
       decoration: InputDecoration(
-        hintText: context.loc.searchQuranHint,
+        hintText: isUrdu ? 'سورۃ یا سپارہ تلاش کریں' : 'Search Surah or Juz',
         hintStyle: TextStyle(
           color: palette.subtitle,
-          fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
-          fontSize: 15,
+          fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
+          fontSize: 14.5,
           fontWeight: FontWeight.w400,
         ),
         border: InputBorder.none,
@@ -258,42 +328,36 @@ class ReadQuranHomeScreen extends HookConsumerWidget {
           );
         }
 
-        void playSurah() {
-          controller.playSurah(
-            surahNumber: surah.surahNumber,
-            surahName: surah.englishName,
-            surahArabicName: surah.name,
-            ayahs: surah.ayahs,
-          );
-        }
-
-        return _QuranIndexCard(
-          index: _formatQuranIndex(context, surah.surahNumber),
+        return HubSurahListCard(
+          key: ValueKey('read-quran-surah-${surah.surahNumber}'),
+          surahNumber: surah.surahNumber,
           title: isUrdu
               ? SurahNamesProvider.getUrduName(surah.surahNumber)
               : surah.englishName,
-          subtitle: isUrdu
+          meaning: isUrdu
               ? SurahNamesProvider.getUrduMeaning(surah.surahNumber)
               : surah.englishNameTranslation,
-          palette: palette,
-          onTap: openSurah,
-          onTrailingTap: () {
-            if (isActive) {
-              if (player.isPlaybackComplete && player.canPlayNextSelection) {
-                controller.playNextSelection();
-              } else {
-                controller.togglePlayPause();
-              }
-              return;
-            }
-            openSurah();
-            playSurah();
-          },
+          revelationType: surah.revelationType,
+          verseCount: surah.ayahs.length,
+          arabicName: surah.name,
           isActive: isActive,
-          isAudioPlaying: player.isPlaying,
-          isBusy: player.isLoading || player.isBuffering,
-          isPlaybackComplete: player.isPlaybackComplete,
-          canPlayNextSelection: player.canPlayNextSelection,
+          onTap: openSurah,
+          trailing: isActive
+              ? _QuranActiveTrailingControl(
+                  isAudioPlaying: player.isPlaying,
+                  isBusy: player.isLoading || player.isBuffering,
+                  isPlaybackComplete: player.isPlaybackComplete,
+                  canPlayNextSelection: player.canPlayNextSelection,
+                  onTap: () {
+                    if (player.isPlaybackComplete &&
+                        player.canPlayNextSelection) {
+                      controller.playNextSelection();
+                    } else {
+                      controller.togglePlayPause();
+                    }
+                  },
+                )
+              : null,
         );
       },
     );
@@ -321,33 +385,34 @@ class ReadQuranHomeScreen extends HookConsumerWidget {
             player.playbackScope == QuranPlaybackScope.juz &&
             player.activePlaybackNumber == juz.number;
         final controller = ref.read(quranAudioControllerProvider.notifier);
-        return _QuranIndexCard(
-          index: _formatQuranIndex(context, juz.number),
+        return HubSurahListCard(
+          key: ValueKey('read-quran-juz-${juz.number}'),
+          surahNumber: juz.number,
           title: isUrdu
               ? JuzNamesProvider.getUrduName(juz.number)
               : JuzNamesProvider.getEnglishName(juz.number),
-          subtitle: isUrdu
+          customSubtitle: isUrdu
               ? JuzNamesProvider.getUrduOrdinalName(juz.number)
               : 'Juz ${juz.number}',
-          palette: palette,
-          onTap: () => _openJuz(quranData, juz),
-          onTrailingTap: () {
-            if (isActive) {
-              if (player.isPlaybackComplete && player.canPlayNextSelection) {
-                controller.playNextSelection();
-              } else {
-                controller.togglePlayPause();
-              }
-              return;
-            }
-            _openJuz(quranData, juz);
-            controller.playJuz(juzNumber: juz.number);
-          },
+          arabicName: JuzNamesProvider.getArabicName(juz.number),
           isActive: isActive,
-          isAudioPlaying: player.isPlaying,
-          isBusy: player.isLoading || player.isBuffering,
-          isPlaybackComplete: player.isPlaybackComplete,
-          canPlayNextSelection: player.canPlayNextSelection,
+          onTap: () => _openJuz(quranData, juz),
+          trailing: isActive
+              ? _QuranActiveTrailingControl(
+                  isAudioPlaying: player.isPlaying,
+                  isBusy: player.isLoading || player.isBuffering,
+                  isPlaybackComplete: player.isPlaybackComplete,
+                  canPlayNextSelection: player.canPlayNextSelection,
+                  onTap: () {
+                    if (player.isPlaybackComplete &&
+                        player.canPlayNextSelection) {
+                      controller.playNextSelection();
+                    } else {
+                      controller.togglePlayPause();
+                    }
+                  },
+                )
+              : null,
         );
       },
     );
@@ -361,240 +426,6 @@ class ReadQuranHomeScreen extends HookConsumerWidget {
   }
 }
 
-String _formatQuranIndex(BuildContext context, int value) {
-  final prefix = value < 10 ? 0.toLocalizedNumber(context) : '';
-  return '$prefix${value.toLocalizedNumber(context)}';
-}
-
-class _QuranIndexCard extends StatelessWidget {
-  const _QuranIndexCard({
-    required this.index,
-    required this.title,
-    required this.subtitle,
-    required this.palette,
-    required this.onTap,
-    required this.onTrailingTap,
-    required this.isActive,
-    required this.isAudioPlaying,
-    required this.isBusy,
-    required this.isPlaybackComplete,
-    required this.canPlayNextSelection,
-  });
-
-  final String index;
-  final String title;
-  final String subtitle;
-  final SettingsPalette palette;
-  final VoidCallback onTap;
-  final VoidCallback onTrailingTap;
-  final bool isActive;
-  final bool isAudioPlaying;
-  final bool isBusy;
-  final bool isPlaybackComplete;
-  final bool canPlayNextSelection;
-
-  @override
-  Widget build(BuildContext context) {
-    final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Semantics(
-      button: true,
-      label: '$index. $title. $subtitle',
-      child: HubTouchFeedback(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          decoration: BoxDecoration(
-            color: isActive
-                ? (isDark ? const Color(0xFF132820) : const Color(0xFFF0FDF4))
-                : palette.card,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isActive
-                  ? HubColors.sagePrimary.withValues(alpha: 0.6)
-                  : HubColors.borderSubtle(isDark),
-              width: isActive ? 1.2 : 0.8,
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            child: Row(
-              children: [
-                // Ornate Islamic Number Medallion
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: isActive
-                        ? HubColors.sagePrimary
-                        : HubColors.surfaceElevated(isDark),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isActive
-                          ? HubColors.sagePrimary
-                          : HubColors.borderSubtle(isDark),
-                      width: 0.8,
-                    ),
-                  ),
-                  child: Center(
-                    child: Text(
-                      index,
-                      textDirection: TextDirection.ltr,
-                      style: TextStyle(
-                        color: isActive ? Colors.white : palette.accent,
-                        fontFamily: isUrdu
-                            ? 'Noto Nastaliq Urdu'
-                            : 'Urbanist',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: isActive
-                              ? HubColors.sagePrimary
-                              : palette.title,
-                          fontFamily: isUrdu
-                              ? 'Noto Nastaliq Urdu'
-                              : 'Urbanist',
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: palette.subtitle,
-                          fontFamily: isUrdu
-                              ? 'Noto Nastaliq Urdu'
-                              : 'Urbanist',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w400,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                _QuranIndexPlaybackAction(
-                  isActive: isActive,
-                  isAudioPlaying: isAudioPlaying,
-                  isBusy: isBusy,
-                  showNext:
-                      isActive && isPlaybackComplete && canPlayNextSelection,
-                  onPressed: onTrailingTap,
-                  palette: palette,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _QuranIndexPlaybackAction extends StatelessWidget {
-  const _QuranIndexPlaybackAction({
-    required this.isActive,
-    required this.isAudioPlaying,
-    required this.isBusy,
-    required this.showNext,
-    required this.onPressed,
-    required this.palette,
-  });
-
-  final bool isActive;
-  final bool isAudioPlaying;
-  final bool isBusy;
-  final bool showNext;
-  final VoidCallback onPressed;
-  final SettingsPalette palette;
-
-  @override
-  Widget build(BuildContext context) {
-    if (showNext) {
-      return SizedBox(
-        width: 48,
-        height: 48,
-        child: TextButton(
-          key: const ValueKey('quran_index_next_selection_button'),
-          onPressed: onPressed,
-          style: TextButton.styleFrom(
-            foregroundColor: palette.title,
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          child: const Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.skip_next_rounded, size: 19),
-              Text(
-                'Next',
-                style: TextStyle(
-                  fontFamily: 'Urbanist',
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return SizedBox(
-      width: 48,
-      height: 48,
-      child: IconButton(
-        key: ValueKey(
-          isActive ? 'quran_active_playback_button' : 'quran_start_play_button',
-        ),
-        tooltip: isActive && isAudioPlaying
-            ? 'Pause'
-            : isActive
-            ? 'Resume'
-            : 'Open and play',
-        onPressed: onPressed,
-        icon: isBusy && isActive
-            ? SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 1.8,
-                  color: palette.accent,
-                ),
-              )
-            : isActive && isAudioPlaying
-            ? _AnimatedPlayingWave(color: palette.accent)
-            : Icon(
-                Icons.play_arrow_rounded,
-                size: 26,
-                color: palette.accent.withValues(alpha: 0.75),
-              ),
-      ),
-    );
-  }
-}
 
 class _AnimatedPlayingWave extends StatefulWidget {
   const _AnimatedPlayingWave({required this.color});
@@ -615,7 +446,8 @@ class _AnimatedPlayingWaveState extends State<_AnimatedPlayingWave>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 850),
-    )..repeat();
+    );
+    if (!isTestBinding) _controller.repeat();
   }
 
   @override
@@ -678,5 +510,84 @@ class _PlayingWavePainter extends CustomPainter {
   @override
   bool shouldRepaint(_PlayingWavePainter oldDelegate) {
     return oldDelegate.phase != phase || oldDelegate.color != color;
+  }
+}
+
+class _QuranActiveTrailingControl extends StatelessWidget {
+  const _QuranActiveTrailingControl({
+    required this.isAudioPlaying,
+    required this.isBusy,
+    required this.isPlaybackComplete,
+    required this.canPlayNextSelection,
+    required this.onTap,
+  });
+
+  final bool isAudioPlaying;
+  final bool isBusy;
+  final bool isPlaybackComplete;
+  final bool canPlayNextSelection;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final accent = HubColors.accentText(isDark);
+
+    if (isPlaybackComplete && canPlayNextSelection) {
+      return HubTouchFeedback(
+        key: const ValueKey('quran_index_next_selection_button'),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: HubColors.sagePrimary.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                context.loc.next,
+                style: TextStyle(
+                  fontFamily: localizedFontFamily(context),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: accent,
+                ),
+              ),
+              const SizedBox(width: 2),
+              Icon(Icons.skip_next_rounded, size: 16, color: accent),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return HubTouchFeedback(
+      key: const ValueKey('quran_active_playback_button'),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: HubColors.sagePrimary.withValues(alpha: 0.14),
+          shape: BoxShape.circle,
+        ),
+        alignment: Alignment.center,
+        child: isBusy
+            ? SizedBox.square(
+                dimension: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: accent,
+                ),
+              )
+            : isAudioPlaying
+            ? _AnimatedPlayingWave(color: accent)
+            : Icon(Icons.play_arrow_rounded, size: 22, color: accent),
+      ),
+    );
   }
 }

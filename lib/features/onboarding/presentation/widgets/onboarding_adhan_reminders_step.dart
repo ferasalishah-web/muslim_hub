@@ -4,17 +4,19 @@ import 'package:muslim_hub/core/components/hub_toast.dart';
 import 'package:muslim_hub/core/components/scrollable_column.dart';
 import 'package:muslim_hub/core/components/sheets/battery_optimization_guide_sheet.dart';
 import 'package:muslim_hub/core/constants/app_branding.dart';
+import 'package:muslim_hub/core/design_system/hub_design_system.dart';
 import 'package:muslim_hub/core/theme/hub_physics.dart';
 import 'package:muslim_hub/core/typography/localized_font.dart';
+import 'package:muslim_hub/core/typography/runtime_clock_font_loader.dart';
 import 'package:muslim_hub/data/services/battery_optimization_service.dart';
 import 'package:muslim_hub/data/services/notification_service.dart';
 import 'package:muslim_hub/features/settings/presentation/widgets/settings_palette.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
+/// Step 4: Flagship Warm Obsidian & Illuminated Gold Prayer Notification
+/// Preview (mirroring Muslim Hub's native Android countdown notification) +
+/// 5s Test Adhan + Android Battery Reliability chip.
 class OnboardingNotificationStep extends ConsumerWidget {
-  final SettingsPalette palette;
-  final bool isDark;
-  final bool isUrdu;
-
   const OnboardingNotificationStep({
     super.key,
     required this.palette,
@@ -22,30 +24,37 @@ class OnboardingNotificationStep extends ConsumerWidget {
     required this.isUrdu,
   });
 
+  final SettingsPalette palette;
+  final bool isDark;
+  final bool isUrdu;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final accent = isDark ? const Color(0xFF34D399) : const Color(0xFF047857);
+    final gold = HubColors.goldIcon(isDark);
+    final fontFamily = localizedFontFamily(context);
     final isBatteryIgnored = ref.watch(isBatteryOptimizationIgnoredProvider);
 
     return ScrollableColumn(
       key: const ValueKey('step_notifications'),
-      padding: const EdgeInsets.fromLTRB(24, 10, 24, 16),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
       physics: kHubScrollPhysics,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 12),
-        // Upper Hero Stage: Floating Frosted Adhan Preview Card
+        const SizedBox(height: 6),
+
+        // 1. Flagship Native-Style Warm Obsidian & Gold Notification Preview
         Container(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF13221C) : Colors.white,
+            color: HubColors.surface(isDark),
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
-              color: accent.withValues(alpha: isDark ? 0.35 : 0.20),
+              color: HubColors.goldBorder(isDark),
+              width: 1.0,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.08),
+                color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.08),
                 blurRadius: 24,
                 offset: const Offset(0, 10),
               ),
@@ -54,76 +63,101 @@ class OnboardingNotificationStep extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // App Header Row + Illuminated Gold Countdown Capsule
               Row(
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(9),
                     child: Image.asset(
                       AppBranding.appIcon,
-                      width: 34,
-                      height: 34,
+                      width: 30,
+                      height: 30,
                       fit: BoxFit.cover,
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      AppBranding.appName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: localizedFontFamily(context),
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: accent,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          AppBranding.appName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: fontFamily,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: HubColors.textPrimary(isDark),
+                          ),
+                        ),
+                        Text(
+                          isUrdu ? 'اگلی نماز · فجر' : 'Next Prayer · Fajr',
+                          style: TextStyle(
+                            fontFamily: fontFamily,
+                            fontSize: 11,
+                            color: HubColors.textSecondary(isDark),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
+                      horizontal: 10,
+                      vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.12),
+                      color: HubColors.goldSurface(isDark),
                       borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: HubColors.goldBorder(isDark),
+                        width: 0.85,
+                      ),
                     ),
                     child: Text(
-                      isUrdu ? 'فجر 05:14' : 'Fajr • 05:14',
+                      '05:14 AM',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontFamily: RuntimeClockFontLoader.family,
+                        fontFamilyFallback: const ['Urbanist'],
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w700,
-                        color: accent,
+                        color: gold,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 14),
+
+              // Main Prayer Callout
               Text(
                 isUrdu
                     ? 'نمازِ فجر کا وقت ہو چکا ہے'
                     : "It's time for Fajr prayer",
                 style: TextStyle(
-                  fontFamily: localizedFontFamily(context),
+                  fontFamily: fontFamily,
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: palette.title,
+                  color: HubColors.textPrimary(isDark),
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 3),
               Text(
                 isUrdu
-                    ? 'حیّ علی الصلاۃ • حیّ علی الفلاح'
-                    : "Hayya 'alas-Salah • Come to Prayer",
+                    ? 'حیّ علی الصلاۃ · حیّ علی الفلاح'
+                    : "Hayya 'alas-Salah · Come to Prayer",
                 style: TextStyle(
                   fontFamily: isUrdu ? arabicFontFamily : latinFontFamily,
                   fontSize: 12.5,
-                  color: palette.subtitle,
+                  color: HubColors.textSecondary(isDark),
                 ),
               ),
               const SizedBox(height: 14),
-              InkWell(
+
+              // Interactive 5s Test Adhan Pill
+              HubTouchFeedback(
                 borderRadius: BorderRadius.circular(999),
                 onTap: () async {
                   final notif = ref.read(notificationServiceProvider);
@@ -151,25 +185,25 @@ class OnboardingNotificationStep extends ConsumerWidget {
                     vertical: 7,
                   ),
                   decoration: BoxDecoration(
-                    color: accent.withValues(alpha: isDark ? 0.20 : 0.10),
+                    color: HubColors.goldSurface(isDark),
                     borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color: HubColors.goldBorder(isDark),
+                      width: 0.8,
+                    ),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.play_arrow_rounded, size: 16, color: accent),
+                      Icon(Icons.play_arrow_rounded, size: 16, color: gold),
                       const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          isUrdu ? '5 سیکنڈ اذان ٹیسٹ' : 'Preview Adhan (5s)',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontFamily: localizedFontFamily(context),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: accent,
-                          ),
+                      Text(
+                        isUrdu ? '5 سیکنڈ میں اذان ٹیسٹ کریں' : 'Test Adhan (5s)',
+                        style: TextStyle(
+                          fontFamily: fontFamily,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: gold,
                         ),
                       ),
                     ],
@@ -179,91 +213,121 @@ class OnboardingNotificationStep extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(height: 26),
 
-        // Editorial Lower Copy
+        const SizedBox(height: 22),
+
+        // 2. Editorial Headline & Reassurance Copy
         Text(
-          isUrdu ? 'فجر کی اذان کبھی نہ چھوٹے' : 'Never miss Fajr again',
+          isUrdu ? 'ہر نماز کی بروقت یاد دہانی' : 'Never miss a sacred moment',
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: palette.title,
-            fontFamily: localizedFontFamily(context),
-            fontSize: 25,
+            fontFamily: fontFamily,
+            fontSize: 24,
             fontWeight: FontWeight.w800,
-            height: isUrdu ? 1.45 : 1.15,
-            letterSpacing: isUrdu ? 0 : -0.45,
+            letterSpacing: isUrdu ? 0 : -0.4,
+            height: isUrdu ? 1.45 : 1.18,
+            color: HubColors.textPrimary(isDark),
           ),
         ),
         const SizedBox(height: 8),
         Text(
           isUrdu
-              ? 'پرسکون اذان اور بروقت یاد دہانی — اسکرین بند ہونے پر بھی۔'
-              : 'Peaceful Adhan alerts that ring on time, even when your phone sleeps.',
+              ? 'فجر، اذان اور سحری و افطار کے لیے قابلِ اعتماد نوٹیفکیشنز — مکمل طور پر آف لائن'
+              : 'Receive gentle Adhan alerts, live prayer countdowns, and Suhoor/Iftar reminders — completely offline.',
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: palette.subtitle,
-            fontFamily: localizedFontFamily(context),
-            fontSize: 14.5,
-            height: isUrdu ? 1.6 : 1.45,
+            fontFamily: fontFamily,
+            fontSize: 13.5,
+            height: isUrdu ? 1.5 : 1.42,
+            color: HubColors.textSecondary(isDark),
           ),
         ),
-        const SizedBox(height: 20),
 
-        // Quiet Background Adhan Protection Pill
-        Center(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(999),
-            onTap: () => showBatteryOptimizationGuideSheet(context),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : Colors.black.withValues(alpha: 0.04),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: isBatteryIgnored
-                      ? accent.withValues(alpha: 0.45)
-                      : (isDark
-                          ? Colors.white.withValues(alpha: 0.09)
-                          : Colors.black.withValues(alpha: 0.08)),
+        const SizedBox(height: 18),
+
+        // 3. Smart Android Battery Reliability Tile
+        if (isBatteryIgnored)
+          HubCard(
+            borderRadius: 14,
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 11,
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  PhosphorIcons.checkCircleFill,
+                  size: 18,
+                  color: gold,
                 ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    isBatteryIgnored
-                        ? Icons.verified_rounded
-                        : Icons.battery_saver_rounded,
-                    size: 16,
-                    color: accent,
-                  ),
-                  const SizedBox(width: 7),
-                  Flexible(
-                    child: Text(
-                      isBatteryIgnored
-                          ? (isUrdu
-                              ? 'پس منظر اذان محفوظ ہے'
-                              : 'Background Adhan Protected')
-                          : (isUrdu
-                              ? 'پس منظر اذان کی اجازت دیں'
-                              : 'Protect Background Adhan'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: localizedFontFamily(context),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: isBatteryIgnored ? accent : palette.title,
-                      ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    isUrdu
+                        ? 'بیک گراؤنڈ اذان مکمل طور پر محفوظ ہے'
+                        : 'Background Adhan reliability is active',
+                    style: TextStyle(
+                      fontFamily: fontFamily,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: HubColors.textPrimary(isDark),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
+            ),
+          )
+        else
+          HubCard(
+            borderRadius: 14,
+            onTap: () => showBatteryOptimizationGuideSheet(context),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Row(
+              children: [
+                const HubIconBadge(
+                  icon: PhosphorIcons.batteryCharging,
+                  size: 34,
+                  iconSize: 17,
+                  borderRadius: 10,
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isUrdu
+                            ? 'لاک اسکرین پر یقینی اذان'
+                            : 'Ensure Lock-Screen Adhan',
+                        style: TextStyle(
+                          fontFamily: fontFamily,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: HubColors.textPrimary(isDark),
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        isUrdu
+                            ? 'بیٹری سیور سے بچاؤ کی 10 سیکنڈ گائیڈ'
+                            : '10-second battery protection guide',
+                        style: TextStyle(
+                          fontFamily: fontFamily,
+                          fontSize: 11.5,
+                          color: HubColors.textSecondary(isDark),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  HubIcons.chevron(context),
+                  size: 16,
+                  color: HubColors.textMuted(isDark),
+                ),
+              ],
             ),
           ),
-        ),
       ],
     );
   }

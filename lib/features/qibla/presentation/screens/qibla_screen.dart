@@ -4,7 +4,7 @@ import 'package:flutter_device_compass/flutter_device_compass.dart';
 import 'package:flutter_qiblah_advanced/flutter_qiblah_advanced.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:muslim_hub/core/components/hub_app_bar.dart';
-import 'package:muslim_hub/core/components/hub_card.dart';
+import 'package:muslim_hub/core/components/hub_touch_feedback.dart';
 import 'package:muslim_hub/core/navigation/analytics_screen_names.dart';
 import 'package:muslim_hub/core/navigation/hub_page_route.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
@@ -54,6 +54,9 @@ class QiblaScreen extends ConsumerWidget {
       );
     }
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
+
     return Scaffold(
       backgroundColor: palette.background,
       appBar: HubAppBar(
@@ -62,41 +65,116 @@ class QiblaScreen extends ConsumerWidget {
         showBackButton: onBack != null,
         onBack: onBack,
         actions: [
+          _AppBarLocationChip(
+            label: _shortLocationLabel(context, location),
+            isDark: isDark,
+            isUrdu: isUrdu,
+            onTap: () => _openLocation(context),
+          ),
+          const SizedBox(width: 4),
           IconButton(
-            icon: const Icon(Icons.tune_rounded, size: 22),
-            tooltip: 'Calibrate Compass',
+            icon: const Icon(Icons.tune_rounded, size: 21),
+            tooltip: isUrdu ? 'کمپاس کیلیبریٹ کریں' : 'Calibrate Compass',
             color: palette.title,
             onPressed: () => QiblaCalibrationSheet.show(context),
           ),
-          const SizedBox(width: HubSpacing.sm),
+          const SizedBox(width: HubSpacing.xs),
         ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 620),
-          child: Column(
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: Column(
+              children: [
+                Expanded(
+                  child: compassEnabled.when(
+                    data: (enabled) => enabled == false
+                        ? _CompassUnavailable(palette: palette)
+                        : const QiblahCompass(),
+                    // Render QiblahCompass optimistically instead of a blank spinner
+                    // while the hardware sensor check resolves.
+                    loading: () => const QiblahCompass(),
+                    error: (error, stackTrace) =>
+                        _CompassUnavailable(palette: palette),
+                  ),
+                ),
+                if (playerVisible)
+                  SizedBox(
+                    height: quranPlayerAwareBottomPadding(
+                      context,
+                      playerVisible: true,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AppBarLocationChip extends StatelessWidget {
+  const _AppBarLocationChip({
+    required this.label,
+    required this.isDark,
+    required this.isUrdu,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool isDark;
+  final bool isUrdu;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = HubColors.accentText(isDark);
+    return Center(
+      child: HubTouchFeedback(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 148),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: HubColors.surface(isDark),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: HubColors.border(isDark),
+              width: 0.9,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              _LocationSummary(
-                location: location,
-                palette: palette,
-                onTap: () => _openLocation(context),
+              Icon(
+                CupertinoIcons.location_solid,
+                size: 13.5,
+                color: accent,
               ),
-              Expanded(
-                child: compassEnabled.when(
-                  data: (enabled) => enabled == false
-                      ? _CompassUnavailable(palette: palette)
-                      : const QiblahCompass(),
-                  // Render QiblahCompass optimistically instead of a blank spinner
-                  // while the hardware sensor check resolves.
-                  loading: () => const QiblahCompass(),
-                  error: (error, stackTrace) =>
-                      _CompassUnavailable(palette: palette),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: localizedFontFamily(context),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    height: isUrdu ? 1.3 : 1.15,
+                    color: HubColors.textPrimary(isDark),
+                  ),
                 ),
               ),
-              SizedBox(
-                height: navigationScreenPlayerAwareBottomPadding(
-                  playerVisible: playerVisible,
-                ),
+              const SizedBox(width: 2),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 15,
+                color: HubColors.textSecondary(isDark),
               ),
             ],
           ),
@@ -106,100 +184,14 @@ class QiblaScreen extends ConsumerWidget {
   }
 }
 
-class _LocationSummary extends StatelessWidget {
-  const _LocationSummary({
-    required this.location,
-    required this.palette,
-    required this.onTap,
-  });
-
-  final UserLocation? location;
-  final SettingsPalette palette;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: HubSpacing.lg,
-        vertical: HubSpacing.xs,
-      ),
-      child: HubCard(
-        onTap: onTap,
-        padding: const EdgeInsets.symmetric(
-          horizontal: HubSpacing.md,
-          vertical: HubSpacing.smCompact,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: HubColors.sagePrimary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(HubSpacing.radiusSm),
-              ),
-              alignment: Alignment.center,
-              child: const Icon(
-                CupertinoIcons.location_solid,
-                color: HubColors.sagePrimary,
-                size: 17,
-              ),
-            ),
-            const SizedBox(width: HubSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    context.loc.location,
-                    style: TextStyle(
-                      color: palette.title,
-                      fontFamily: localizedFontFamily(context),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  MediaQuery.withNoTextScaling(
-                    child: Text(
-                      _locationLabel(context, location),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: palette.subtitle,
-                        fontFamily: 'Urbanist',
-                        fontSize: 13,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              Icons.chevron_right_rounded,
-              color: palette.subtitle.withValues(alpha: 0.6),
-              size: 20,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-String _locationLabel(BuildContext context, UserLocation? location) {
-  if (location == null) return context.loc.locationNotSet;
-
-  final place = [
-    location.city?.trim(),
-    location.country?.trim(),
-  ].whereType<String>().where((part) => part.isNotEmpty).join(', ');
-
-  if (place.isNotEmpty) return place;
-  return '${location.latitude.toStringAsFixed(2)}, '
-      '${location.longitude.toStringAsFixed(2)}';
+String _shortLocationLabel(BuildContext context, UserLocation? location) {
+  if (location == null) return context.loc.location;
+  final city = location.city?.trim();
+  if (city != null && city.isNotEmpty) return city;
+  final country = location.country?.trim();
+  if (country != null && country.isNotEmpty) return country;
+  return '${location.latitude.toStringAsFixed(1)}, '
+      '${location.longitude.toStringAsFixed(1)}';
 }
 
 class _CompassUnavailable extends StatelessWidget {

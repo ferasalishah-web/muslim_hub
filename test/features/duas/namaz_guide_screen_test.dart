@@ -138,7 +138,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Reading Display'), findsOneWidget);
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.text('Show Transliteration'));
     await tester.pumpAndSettle();
 
     Navigator.of(tester.element(find.text('Reading Display'))).pop();

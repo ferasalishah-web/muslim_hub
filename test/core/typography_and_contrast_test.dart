@@ -173,7 +173,9 @@ void main() {
       expect(urStyle.fontSize, enStyle.fontSize);
       expect(urStyle.fontFamily, HubTypography.urduFontFamily);
       expect(enStyle.fontFamily, HubTypography.englishFontFamily);
-      expect(urStyle.height, greaterThanOrEqualTo(1.55));
+      expect(urStyle.height, isNotNull);
+      expect(enStyle.height, isNotNull);
+      expect(urStyle.height!, greaterThan(enStyle.height!));
     });
 
     test('AppLocalizationsUr fixes previously reported spelling and spacing typos', () {
@@ -187,26 +189,90 @@ void main() {
       expect(ur.highLatOneSeventh, 'رات کا ساتواں حصہ (1/7)');
     });
 
-    test('Minimalist Real-Arabic (Kitab) unifies defaults & migrates legacy font keys', () {
-      expect(HubTypography.arabicFontFamily, 'Kitab');
+    test('Arabic and Urdu font families stay distinct and legacy keys migrate', () {
+      expect(HubTypography.arabicFontFamily, 'DigitalKhattIndoPak');
+      expect(HubTypography.urduFontFamily, 'IBM Plex Sans Arabic');
       expect(arabicFontFamily, HubTypography.arabicFontFamily);
-      expect(QuranViewSettings.defaultSettings.arabicFontFamily, 'Kitab');
+      expect(
+        QuranViewSettings.defaultSettings.arabicFontFamily,
+        'DigitalKhattIndoPak',
+      );
 
-      expect(HubTypography.resolveArabicFontFamily('PDMS Saleem Quran'), 'Kitab');
-      expect(HubTypography.resolveArabicFontFamily('IndoPak Nastaleeq'), 'Kitab');
-      expect(HubTypography.resolveArabicFontFamily(null), 'Kitab');
-      expect(HubTypography.resolveArabicFontFamily(''), 'Kitab');
+      expect(
+        HubTypography.resolveArabicFontFamily('IndoPak Nastaleeq'),
+        'DigitalKhattIndoPak',
+      );
+      expect(
+        HubTypography.resolveArabicFontFamily('PDMS Saleem Quran'),
+        'DigitalKhattIndoPak',
+      );
+      expect(
+        HubTypography.resolveArabicFontFamily('IndoPakNastaleeq'),
+        'DigitalKhattIndoPak',
+      );
+      expect(
+        HubTypography.resolveArabicFontFamily(null),
+        'DigitalKhattIndoPak',
+      );
+      expect(HubTypography.resolveArabicFontFamily(''), 'DigitalKhattIndoPak');
 
-      expect(HubTypography.isArabicFontFamily('Kitab'), isTrue);
+      expect(HubTypography.isArabicFontFamily('DigitalKhattIndoPak'), isTrue);
+      expect(HubTypography.isArabicFontFamily('IndoPakNastaleeq'), isTrue);
       expect(HubTypography.isArabicFontFamily('PDMS Saleem Quran'), isTrue);
       expect(HubTypography.isArabicFontFamily('IndoPak Nastaleeq'), isTrue);
+      expect(HubTypography.isArabicFontFamily('IBM Plex Sans Arabic'), isFalse);
       expect(HubTypography.isArabicFontFamily('Urbanist'), isFalse);
 
       final migrated = QuranViewSettings.fromMap(const {
-        'arabicFontFamily': 'PDMS Saleem Quran',
+        'arabicFontFamily': 'IndoPak Nastaleeq',
       });
-      expect(migrated.arabicFontFamily, 'Kitab');
+      expect(migrated.arabicFontFamily, 'DigitalKhattIndoPak');
     });
+
+    testWidgets(
+      'HubTypography.sectionHeading enforces one fixed size, weight, and locale font',
+      (tester) async {
+        late TextStyle enStyle;
+        late TextStyle urStyle;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Builder(
+              builder: (context) {
+                enStyle = HubTypography.sectionHeading(context);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('ur'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Builder(
+              builder: (context) {
+                urStyle = HubTypography.sectionHeading(context);
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+
+        expect(enStyle.fontSize, 14.5);
+        expect(urStyle.fontSize, 14.5);
+        expect(enStyle.fontWeight, FontWeight.w700);
+        expect(urStyle.fontWeight, FontWeight.w700);
+        expect(enStyle.fontFamily, HubTypography.englishFontFamily);
+        expect(urStyle.fontFamily, HubTypography.urduFontFamily);
+        expect(enStyle.color, HubColors.textSecondary(false));
+        expect(urStyle.color, HubColors.textSecondary(false));
+      },
+    );
   });
 }
 

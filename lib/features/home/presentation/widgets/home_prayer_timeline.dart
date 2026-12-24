@@ -40,7 +40,6 @@ class HomePrayerTimeline extends ConsumerWidget {
       (
         prayer: Prayer.fajr,
         name: HomeLogics.getLocalizedPrayerName(context, Prayer.fajr),
-        arabic: 'الفجر',
         time: snapshot.today.fajr,
       ),
       (
@@ -50,25 +49,21 @@ class HomePrayerTimeline extends ConsumerWidget {
           Prayer.dhuhr,
           isFriday: isFriday,
         ),
-        arabic: isFriday ? 'الجمعة' : 'الظهر',
         time: snapshot.today.dhuhr,
       ),
       (
         prayer: Prayer.asr,
         name: HomeLogics.getLocalizedPrayerName(context, Prayer.asr),
-        arabic: 'العصر',
         time: snapshot.today.asr,
       ),
       (
         prayer: Prayer.maghrib,
         name: HomeLogics.getLocalizedPrayerName(context, Prayer.maghrib),
-        arabic: 'المغرب',
         time: snapshot.today.maghrib,
       ),
       (
         prayer: Prayer.isha,
         name: HomeLogics.getLocalizedPrayerName(context, Prayer.isha),
-        arabic: 'العشاء',
         time: snapshot.today.isha,
       ),
     ];
@@ -147,7 +142,6 @@ class HomePrayerTimeline extends ConsumerWidget {
                   Expanded(
                     child: _PrayerItemTile(
                       name: prayers[i].name,
-                      arabic: prayers[i].arabic,
                       timeStr: formatTime(prayers[i].time),
                       isActive: snapshot.previousPrayer == prayers[i].prayer,
                       isNext: snapshot.nextPrayer == prayers[i].prayer,
@@ -174,7 +168,6 @@ class HomePrayerTimeline extends ConsumerWidget {
 
 class _PrayerItemTile extends StatelessWidget {
   final String name;
-  final String arabic;
   final String timeStr;
   final bool isActive;
   final bool isNext;
@@ -183,7 +176,6 @@ class _PrayerItemTile extends StatelessWidget {
 
   const _PrayerItemTile({
     required this.name,
-    required this.arabic,
     required this.timeStr,
     required this.isActive,
     required this.isNext,
@@ -193,16 +185,17 @@ class _PrayerItemTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final gold = HubColors.goldIcon(isDark);
     final bgColor =
         isActive
-            ? HubColors.sagePrimary.withValues(alpha: isDark ? 0.22 : 0.15)
+            ? gold.withValues(alpha: isDark ? 0.18 : 0.12)
             : Colors.transparent;
 
     final borderColor =
         isActive
-            ? HubColors.sagePrimary.withValues(alpha: 0.7)
+            ? gold.withValues(alpha: 0.65)
             : isNext
-            ? HubColors.sagePrimary.withValues(alpha: 0.3)
+            ? gold.withValues(alpha: 0.30)
             : Colors.transparent;
 
     return Semantics(
@@ -222,15 +215,6 @@ class _PrayerItemTile extends StatelessWidget {
           color: bgColor,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: borderColor, width: isActive ? 1.2 : 0.8),
-          boxShadow: isActive
-              ? [
-                  BoxShadow(
-                    color: HubColors.sagePrimary.withValues(alpha: 0.16),
-                    blurRadius: 10,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
         ),
         child: Column(
           children: [
@@ -243,8 +227,8 @@ class _PrayerItemTile extends StatelessWidget {
                     Container(
                       width: 5,
                       height: 5,
-                      decoration: const BoxDecoration(
-                        color: HubColors.sagePrimary,
+                      decoration: BoxDecoration(
+                        color: gold,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -254,27 +238,16 @@ class _PrayerItemTile extends StatelessWidget {
                     name,
                     maxLines: 1,
                     style: TextStyle(
+                      fontFamily: localizedFontFamily(context),
                       fontSize: 12,
                       fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
                       color:
                           isActive
-                              ? HubColors.sagePrimary
+                              ? gold
                               : HubColors.textSecondary(isDark),
                     ),
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              arabic,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w400,
-                color:
-                    isActive
-                        ? HubColors.sagePrimary.withValues(alpha: 0.9)
-                        : HubColors.textMuted(isDark),
               ),
             ),
             const SizedBox(height: 6),
@@ -282,6 +255,7 @@ class _PrayerItemTile extends StatelessWidget {
               timeStr,
               textAlign: TextAlign.center,
               style: TextStyle(
+                fontFamily: 'Urbanist',
                 fontSize: 10,
                 fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
                 color:

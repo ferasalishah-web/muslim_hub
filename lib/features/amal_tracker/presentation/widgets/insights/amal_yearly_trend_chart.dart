@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:muslim_hub/core/components/hub_card.dart';
+import 'package:muslim_hub/core/components/hub_icon_badge.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
 import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:muslim_hub/features/amal_tracker/domain/amal_insights_models.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 class AmalYearlyTrendChart extends StatelessWidget {
   final AmalYearlyInsights insights;
@@ -13,50 +15,62 @@ class AmalYearlyTrendChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
+    final gold = isDark ? const Color(0xFFE7CE8E) : const Color(0xFF9A762A);
 
     return Column(
       children: [
-        // 12-Month Sparkline Card
+        // 12-Month Illuminated Gold Sparkline Card
         HubCard(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    isUrdu ? 'سالانہ روحانی کارکردگی' : '${insights.year} Spiritual Rhythm',
-                    style: TextStyle(
-                      fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: HubColors.textPrimary(isDark),
+                  Expanded(
+                    child: Text(
+                      isUrdu
+                          ? 'سالانہ روحانی کارکردگی'
+                          : '${insights.year} Spiritual Rhythm',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: localizedFontFamily(context),
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: HubColors.textPrimary(isDark),
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
-                      color: HubColors.goldAccent.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
+                      color: isDark
+                          ? const Color(0xFF221F1A)
+                          : const Color(0xFFF3EDE2),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      '${insights.yearlyAverageScore}% ${isUrdu ? 'سالانہ اوسط' : 'Avg'}',
+                      '${insights.yearlyAverageScore}% ${isUrdu ? 'اوسط' : 'Avg'}',
                       style: TextStyle(
-                        fontFamily: 'Urbanist',
-                        fontSize: 12,
+                        fontFamily: localizedFontFamily(context),
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w700,
-                        color: HubColors.goldAccent,
+                        color: gold,
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
 
-              // Sparkline Chart (CustomPainter)
               SizedBox(
-                height: 120,
+                height: 116,
                 width: double.infinity,
                 child: CustomPaint(
                   painter: _YearlySparklinePainter(
@@ -65,9 +79,8 @@ class AmalYearlyTrendChart extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
 
-              // Month labels
               Directionality(
                 textDirection: TextDirection.ltr,
                 child: Row(
@@ -89,43 +102,47 @@ class AmalYearlyTrendChart extends StatelessWidget {
           ),
         ),
 
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
 
         // Key Milestone Stats
         Row(
           children: [
             Expanded(
               child: HubCard(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(
-                          Icons.menu_book_rounded,
-                          size: 16,
-                          color: HubColors.accentText(isDark),
+                        const HubIconBadge(
+                          icon: PhosphorIcons.bookOpenText,
+                          size: 30,
+                          iconSize: 15,
+                          borderRadius: 9,
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          isUrdu ? 'قرآن ختم' : 'Quran Khatam',
-                          style: TextStyle(
-                            fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
-                            fontSize: 12,
-                            height: isUrdu ? 1.45 : 1.2,
-                            color: HubColors.textSecondary(isDark),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            isUrdu ? 'قرآن ختم' : 'Quran Khatam',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: localizedFontFamily(context),
+                              fontSize: 12,
+                              color: HubColors.textSecondary(isDark),
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     Text(
                       isUrdu
                           ? '${insights.totalKhatams.toStringAsFixed(1)} ختم'
                           : '${insights.totalKhatams.toStringAsFixed(1)} ${insights.totalKhatams == 1.0 ? 'Khatam' : 'Khatams'}',
                       style: TextStyle(
-                        fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
+                        fontFamily: localizedFontFamily(context),
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                         color: HubColors.textPrimary(isDark),
@@ -136,7 +153,7 @@ class AmalYearlyTrendChart extends StatelessWidget {
                           ? '${insights.totalQuranPagesRead} صفحات'
                           : '${insights.totalQuranPagesRead} ${insights.totalQuranPagesRead == 1 ? 'page' : 'pages'} read',
                       style: TextStyle(
-                        fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
+                        fontFamily: localizedFontFamily(context),
                         fontSize: 11,
                         color: HubColors.textMuted(isDark),
                       ),
@@ -145,37 +162,42 @@ class AmalYearlyTrendChart extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Expanded(
               child: HubCard(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        const Icon(
-                          Icons.history_rounded,
-                          size: 16,
-                          color: HubColors.goldAccent,
+                        const HubIconBadge(
+                          icon: PhosphorIcons.clockCounterClockwise,
+                          size: 30,
+                          iconSize: 15,
+                          borderRadius: 9,
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          isUrdu ? 'قضاء عمری ادا' : 'Qadha Made Up',
-                          style: TextStyle(
-                            fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
-                            fontSize: 12,
-                            color: HubColors.textSecondary(isDark),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            isUrdu ? 'قضاء عمری ادا' : 'Qadha Made Up',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontFamily: localizedFontFamily(context),
+                              fontSize: 12,
+                              color: HubColors.textSecondary(isDark),
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     Text(
                       '${insights.totalQadhaUmriPrayedThisYear}',
                       style: TextStyle(
                         fontFamily: 'Urbanist',
-                        fontSize: 18,
+                        fontSize: 17,
                         fontWeight: FontWeight.w800,
                         color: HubColors.textPrimary(isDark),
                       ),
@@ -183,7 +205,7 @@ class AmalYearlyTrendChart extends StatelessWidget {
                     Text(
                       isUrdu ? 'نمازیں ادا کیں' : 'Prayers fulfilled',
                       style: TextStyle(
-                        fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
+                        fontFamily: localizedFontFamily(context),
                         fontSize: 11,
                         color: HubColors.textMuted(isDark),
                       ),
@@ -199,22 +221,16 @@ class AmalYearlyTrendChart extends StatelessWidget {
 
         // Consistency & Best Month Card
         HubCard(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: HubColors.sagePrimary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.star_rounded,
-                  size: 22,
-                  color: HubColors.accentText(isDark),
-                ),
+              const HubIconBadge(
+                icon: PhosphorIcons.medal,
+                size: 40,
+                iconSize: 19,
+                borderRadius: 12,
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -222,9 +238,8 @@ class AmalYearlyTrendChart extends StatelessWidget {
                     Text(
                       isUrdu ? 'بہترین مہینہ' : 'Most Dedicated Month',
                       style: TextStyle(
-                        fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
-                        fontSize: 12,
-                        height: isUrdu ? 1.5 : 1.25,
+                        fontFamily: localizedFontFamily(context),
+                        fontSize: 11.5,
                         color: HubColors.textSecondary(isDark),
                       ),
                     ),
@@ -246,22 +261,20 @@ class AmalYearlyTrendChart extends StatelessWidget {
                   Text(
                     isUrdu ? 'طویل ترین تسلسل' : 'Longest Streak',
                     style: TextStyle(
-                      fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
-                      fontSize: 12,
-                      height: isUrdu ? 1.5 : 1.25,
+                      fontFamily: localizedFontFamily(context),
+                      fontSize: 11.5,
                       color: HubColors.textSecondary(isDark),
                     ),
                   ),
                   Text(
                     isUrdu
-                        ? '🔥 ${insights.longestStreakDays} دن'
-                        : '🔥 ${insights.longestStreakDays} ${insights.longestStreakDays == 1 ? 'Day' : 'Days'}',
+                        ? '${insights.longestStreakDays} دن'
+                        : '${insights.longestStreakDays} ${insights.longestStreakDays == 1 ? 'Day' : 'Days'}',
                     style: TextStyle(
-                      fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
+                      fontFamily: localizedFontFamily(context),
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
-                      height: isUrdu ? 1.5 : 1.25,
-                      color: HubColors.goldAccent,
+                      color: gold,
                     ),
                   ),
                 ],
@@ -275,18 +288,19 @@ class AmalYearlyTrendChart extends StatelessWidget {
 }
 
 class _YearlySparklinePainter extends CustomPainter {
+  const _YearlySparklinePainter({required this.trends, required this.isDark});
+
   final List<MonthlyScoreAggregate> trends;
   final bool isDark;
 
-  _YearlySparklinePainter({required this.trends, required this.isDark});
-
   @override
   void paint(Canvas canvas, Size size) {
-    if (trends.isEmpty) return;
+    if (trends.length < 2) return;
 
     final width = size.width;
     final height = size.height;
     final dx = width / (trends.length - 1);
+    final gold = isDark ? const Color(0xFFE7CE8E) : const Color(0xFF9A762A);
 
     final points = <Offset>[];
     for (var i = 0; i < trends.length; i++) {
@@ -296,7 +310,6 @@ class _YearlySparklinePainter extends CustomPainter {
       points.add(Offset(x, y));
     }
 
-    // Gradient fill under the curve
     final path = Path()..moveTo(points.first.dx, points.first.dy);
     for (var i = 1; i < points.length; i++) {
       final prev = points[i - 1];
@@ -315,30 +328,28 @@ class _YearlySparklinePainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          HubColors.sagePrimary.withValues(alpha: isDark ? 0.35 : 0.25),
-          HubColors.sagePrimary.withValues(alpha: 0.0),
+          gold.withValues(alpha: isDark ? 0.28 : 0.22),
+          gold.withValues(alpha: 0.0),
         ],
       ).createShader(Rect.fromLTWH(0, 0, width, height));
 
     canvas.drawPath(fillPath, fillPaint);
 
-    // Stroke line
     final strokePaint = Paint()
-      ..color = HubColors.sagePrimary
+      ..color = gold
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.8
+      ..strokeWidth = 2.6
       ..strokeCap = StrokeCap.round;
 
     canvas.drawPath(path, strokePaint);
 
-    // Points on active months
-    final dotPaint = Paint()..color = HubColors.goldAccent;
+    final dotPaint = Paint()..color = gold;
     for (final p in points) {
-      canvas.drawCircle(p, 3.5, dotPaint);
+      canvas.drawCircle(p, 3.2, dotPaint);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _YearlySparklinePainter oldDelegate) => true;
+  bool shouldRepaint(covariant _YearlySparklinePainter oldDelegate) =>
+      oldDelegate.trends != trends || oldDelegate.isDark != isDark;
 }
-

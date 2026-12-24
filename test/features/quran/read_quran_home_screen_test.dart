@@ -168,10 +168,9 @@ void main() {
     expect(find.text('16-Line Mushaf'), findsNothing);
     expect(find.text('Page'), findsNothing);
     expect(find.text('Topic'), findsNothing);
-    expect(find.text('01'), findsOneWidget);
-    expect(find.text('Al-Fatiha'), findsOneWidget);
-    expect(find.text('The Opening'), findsOneWidget);
-    expect(find.byIcon(Icons.play_arrow_rounded), findsWidgets);
+    expect(find.text('1'), findsOneWidget);
+    expect(find.textContaining('Al-Fatiha'), findsWidgets);
+    expect(find.textContaining('The Opening'), findsOneWidget);
   });
 
   testWidgets('search action opens the themed Quran search field', (
@@ -190,16 +189,16 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('Search Quran (Arabic or Translation)...'),
+      find.text('Search Surah or Juz'),
       findsOneWidget,
     );
 
     await tester.enterText(searchField, 'baqarah');
     await tester.pump();
 
-    expect(find.text('Al-Baqarah'), findsOneWidget);
-    expect(find.text('The Cow'), findsOneWidget);
-    expect(find.text('Al-Fatiha'), findsNothing);
+    expect(find.textContaining('Al-Baqarah'), findsOneWidget);
+    expect(find.textContaining('The Cow'), findsOneWidget);
+    expect(find.textContaining('Al-Fatiha'), findsNothing);
   });
 
   testWidgets('uses Urdu meanings and RTL-aligned tabs in Urdu', (
@@ -207,8 +206,8 @@ void main() {
   ) async {
     await pumpScreen(tester, locale: const Locale('ur'));
 
-    expect(find.text('آغاز'), findsOneWidget);
-    expect(find.text('The Opening'), findsNothing);
+    expect(find.textContaining('آغاز'), findsOneWidget);
+    expect(find.textContaining('The Opening'), findsNothing);
 
     expect(find.byType(HubSegmentedTabBar), findsOneWidget);
     final directionality = tester.widget<Directionality>(

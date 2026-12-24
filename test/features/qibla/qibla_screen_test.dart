@@ -75,8 +75,7 @@ void main() {
 
     expect(find.byType(HubAppBar), findsOneWidget);
     expect(find.text('Qibla'), findsOneWidget);
-    expect(find.text('Location'), findsOneWidget);
-    expect(find.text('Sarai Alamgir, Pakistan'), findsOneWidget);
+    expect(find.text('Sarai Alamgir'), findsOneWidget);
     expect(find.text('Compass not supported on this device'), findsOneWidget);
   });
 
@@ -197,7 +196,7 @@ void main() {
       // On the very first frame — before sensor check OR magnetometer ticks —
       // zero CircularProgressIndicator should appear and all Qibla UI is visible.
       expect(find.byType(CircularProgressIndicator), findsNothing);
-      expect(find.text('Peshawar, Pakistan'), findsOneWidget);
+      expect(find.text('Peshawar'), findsOneWidget);
       expect(find.byType(QiblaCompassDial), findsOneWidget);
       expect(find.byType(QiblaMetricsGrid), findsOneWidget);
       expect(find.text("Distance to Ka'bah"), findsOneWidget);

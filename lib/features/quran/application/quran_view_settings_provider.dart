@@ -77,5 +77,14 @@ class QuranViewSettingsNotifier extends Notifier<QuranViewSettings> {
 
   void toggleAutoHidePlayerControls(bool value) =>
       state = state.copyWith(autoHidePlayerControls: value);
+
+  void syncWithAppLanguageCode(String languageCode) {
+    final currentLang = state.translationEditionId.split('.').first.toLowerCase();
+    if (languageCode == 'ur' && currentLang == 'en') {
+      state = state.copyWith(translationEditionId: 'ur.jalandhry');
+    } else if (languageCode == 'en' && currentLang == 'ur') {
+      state = state.copyWith(translationEditionId: 'en.asad');
+    }
+  }
 }
 

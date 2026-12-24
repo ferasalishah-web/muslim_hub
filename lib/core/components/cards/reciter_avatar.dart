@@ -16,6 +16,7 @@ class ReciterAvatar extends ConsumerStatefulWidget {
     super.key,
     required this.imageUrl,
     required this.name,
+    this.fallbackImageUrl,
     this.identifier,
     this.assetPath,
     this.size = 48.0,
@@ -24,6 +25,7 @@ class ReciterAvatar extends ConsumerStatefulWidget {
   });
 
   final String imageUrl;
+  final String? fallbackImageUrl;
   final String? identifier;
   final String? assetPath;
   final String name;
@@ -89,8 +91,13 @@ class _ReciterAvatarState extends ConsumerState<ReciterAvatar> {
   ) async {
     final existing = await service.getPermanentFile(id);
     if (existing != null) return existing;
-    if (imageUrl.trim().startsWith('http')) {
-      return service.ensureReciterImage(id, imageUrl);
+    if (imageUrl.trim().startsWith('http') ||
+        (widget.fallbackImageUrl?.trim().startsWith('http') ?? false)) {
+      return service.ensureReciterImage(
+        id,
+        imageUrl,
+        fallbackImageUrl: widget.fallbackImageUrl,
+      );
     }
     return null;
   }
@@ -108,7 +115,7 @@ class _ReciterAvatarState extends ConsumerState<ReciterAvatar> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final borderColor = isSelected
-        ? const Color(0xFF047857)
+        ? const Color(0xFF9A762A)
         : (isDark ? Colors.white12 : const Color(0xFFE2E8F0));
 
     // Watch revision counter so background batch syncs also update this avatar.
@@ -130,7 +137,7 @@ class _ReciterAvatarState extends ConsumerState<ReciterAvatar> {
         boxShadow: widget.isSelected
             ? [
                 BoxShadow(
-                  color: const Color(0xFF047857).withValues(
+                  color: const Color(0xFF9A762A).withValues(
                     alpha: isDark ? 0.35 : 0.15,
                   ),
                   blurRadius: 8,
@@ -203,45 +210,25 @@ class _ReciterAvatarState extends ConsumerState<ReciterAvatar> {
   }
 
   Widget _buildFallback(bool isDark) {
+    final gold = isDark ? const Color(0xFFE7CE8E) : const Color(0xFF9A762A);
     return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: isDark
-              ? const [Color(0xFF142B21), Color(0xFF0D1C15)]
-              : const [Color(0xFFE6F3ED), Color(0xFFD1EBE0)],
+      color: isDark ? const Color(0xFF221F1A) : const Color(0xFFF3EDE2),
+      alignment: Alignment.center,
+      child: Padding(
+        padding: const EdgeInsets.all(4.0),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            _getInitials(widget.name),
+            style: TextStyle(
+              fontFamily: 'Urbanist',
+              fontSize: widget.size * 0.34,
+              fontWeight: FontWeight.w800,
+              color: gold,
+              letterSpacing: 0.6,
+            ),
+          ),
         ),
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Icon(
-            Icons.record_voice_over_rounded,
-            size: widget.size * 0.44,
-            color: const Color(0xFF047857).withValues(
-              alpha: isDark ? 0.30 : 0.22,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(4.0),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                _getInitials(widget.name),
-                style: TextStyle(
-                  fontFamily: 'Urbanist',
-                  fontSize: widget.size * 0.32,
-                  fontWeight: FontWeight.w700,
-                  color: isDark
-                      ? const Color(0xFF6EE7B7)
-                      : const Color(0xFF047857),
-                  letterSpacing: 0.5,
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

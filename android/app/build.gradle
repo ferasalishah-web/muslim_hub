@@ -44,7 +44,6 @@ android {
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        multiDexEnabled = true
         resConfigs "en", "ur"
     }
 
@@ -98,7 +97,7 @@ android {
 
     packagingOptions {
         jniLibs {
-            useLegacyPackaging = true
+            useLegacyPackaging = false
         }
         resources {
             excludes += [
@@ -132,23 +131,6 @@ dependencies {
 
 tasks.withType(JavaCompile).configureEach {
     options.compilerArgs << "-Xlint:none" << "-nowarn"
-}
-
-afterEvaluate {
-    tasks.matching { it.name == "packageDebugUnitTestForUnitTest" }.configureEach {
-        dependsOn(tasks.matching { it.name == "copyFlutterAssetsDebug" })
-    }
-    tasks.matching { it.name == "packageReleaseUnitTestForUnitTest" }.configureEach {
-        dependsOn(tasks.matching { it.name == "copyFlutterAssetsRelease" })
-    }
-}
-
-tasks.matching { it.name == 'packageDebugUnitTestForUnitTest' }.configureEach {
-    dependsOn 'copyFlutterAssetsDebug'
-}
-
-tasks.matching { it.name == 'packageReleaseUnitTestForUnitTest' }.configureEach {
-    dependsOn 'copyFlutterAssetsRelease'
 }
 
 tasks.configureEach { task ->

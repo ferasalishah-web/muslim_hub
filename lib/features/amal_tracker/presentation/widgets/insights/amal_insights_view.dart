@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:muslim_hub/core/components/center_loading_view.dart';
 import 'package:muslim_hub/core/components/hub_card.dart';
+import 'package:muslim_hub/core/components/hub_editorial_card.dart';
+import 'package:muslim_hub/core/components/hub_icon_badge.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
 import 'package:muslim_hub/core/typography/localized_font.dart';
+import 'package:muslim_hub/core/utils/test_environment.dart';
 import 'package:muslim_hub/features/amal_tracker/application/amal_provider.dart';
 import 'package:muslim_hub/features/amal_tracker/presentation/widgets/insights/amal_monthly_heatmap.dart';
 import 'package:muslim_hub/features/amal_tracker/presentation/widgets/insights/amal_prayer_donut_chart.dart';
 import 'package:muslim_hub/features/amal_tracker/presentation/widgets/insights/amal_streak_banner.dart';
 import 'package:muslim_hub/features/amal_tracker/presentation/widgets/insights/amal_weekly_bar_chart.dart';
 import 'package:muslim_hub/features/amal_tracker/presentation/widgets/insights/amal_yearly_trend_chart.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 class AmalInsightsView extends ConsumerWidget {
   const AmalInsightsView({super.key});
@@ -41,11 +46,24 @@ class _WeeklyView extends ConsumerWidget {
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
     final weeklyAsync = ref.watch(amalWeeklyInsightsProvider);
     final refDate = ref.watch(selectedInsightDateProvider);
+    final now = DateTime.now();
 
     final weekStart = refDate.subtract(Duration(days: refDate.weekday - 1));
     final weekEnd = weekStart.add(const Duration(days: 6));
+    final currentWeekStart = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).subtract(Duration(days: now.weekday - 1));
+    final isCurrentWeek = !DateTime(
+      weekStart.year,
+      weekStart.month,
+      weekStart.day,
+    ).isBefore(currentWeekStart);
+
+    final localeCode = isUrdu ? 'ur' : 'en';
     final weekLabel =
-        '${DateFormat('d MMM').format(weekStart)} – ${DateFormat('d MMM yyyy').format(weekEnd)}';
+        '${DateFormat('d MMM', localeCode).format(weekStart)} – ${DateFormat('d MMM yyyy', localeCode).format(weekEnd)}';
 
     return Column(
       children: [
@@ -53,16 +71,20 @@ class _WeeklyView extends ConsumerWidget {
           context: context,
           ref: ref,
           label: weekLabel,
+          isCurrentPeriod: isCurrentWeek,
+          jumpLabel: isUrdu ? 'اس ہفتے پر جائیں' : 'This Week',
           onPrevious: () {
             ref.read(selectedInsightDateProvider.notifier).state =
                 refDate.subtract(const Duration(days: 7));
           },
-          onNext: () {
-            ref.read(selectedInsightDateProvider.notifier).state =
-                refDate.add(const Duration(days: 7));
-          },
+          onNext: isCurrentWeek
+              ? null
+              : () {
+                  ref.read(selectedInsightDateProvider.notifier).state =
+                      refDate.add(const Duration(days: 7));
+                },
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         weeklyAsync.when(
           loading: () => const Padding(
             padding: EdgeInsets.all(32),
@@ -76,9 +98,9 @@ class _WeeklyView extends ConsumerWidget {
                   streakDays: insights.currentStreak,
                   bestStreak: insights.bestStreak,
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 AmalWeeklyBarChart(insights: insights),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 AmalPrayerDonutChart(
                   jamaatCount: insights.jamaatCount,
                   aloneCount: insights.aloneCount,
@@ -86,7 +108,7 @@ class _WeeklyView extends ConsumerWidget {
                   missedCount: insights.missedFarzCount,
                   title: isUrdu ? 'ہفتہ وار نمازیں' : 'Weekly Prayers Breakdown',
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 _buildQuickMetricsGrid(
                   context,
                   isDark: isDark,
@@ -114,7 +136,14 @@ class _MonthlyView extends ConsumerWidget {
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
     final monthlyAsync = ref.watch(amalMonthlyInsightsProvider);
     final refDate = ref.watch(selectedInsightDateProvider);
-    final monthLabel = DateFormat('MMMM yyyy').format(refDate);
+    final now = DateTime.now();
+    final isCurrentMonth =
+        refDate.year > now.year ||
+        (refDate.year == now.year && refDate.month >= now.month);
+    final monthLabel = DateFormat(
+      'MMMM yyyy',
+      isUrdu ? 'ur' : 'en',
+    ).format(refDate);
 
     return Column(
       children: [
@@ -122,16 +151,20 @@ class _MonthlyView extends ConsumerWidget {
           context: context,
           ref: ref,
           label: monthLabel,
+          isCurrentPeriod: isCurrentMonth,
+          jumpLabel: isUrdu ? 'اس مہینے پر جائیں' : 'This Month',
           onPrevious: () {
             ref.read(selectedInsightDateProvider.notifier).state =
                 DateTime(refDate.year, refDate.month - 1, 1);
           },
-          onNext: () {
-            ref.read(selectedInsightDateProvider.notifier).state =
-                DateTime(refDate.year, refDate.month + 1, 1);
-          },
+          onNext: isCurrentMonth
+              ? null
+              : () {
+                  ref.read(selectedInsightDateProvider.notifier).state =
+                      DateTime(refDate.year, refDate.month + 1, 1);
+                },
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         monthlyAsync.when(
           loading: () => const Padding(
             padding: EdgeInsets.all(32),
@@ -141,7 +174,8 @@ class _MonthlyView extends ConsumerWidget {
           data: (insights) {
             final weeklyData = ref.watch(amalWeeklyInsightsProvider);
             final currentStreak = weeklyData.asData?.value.currentStreak ?? 0;
-            final bestStreak = weeklyData.asData?.value.bestStreak ?? currentStreak;
+            final bestStreak =
+                weeklyData.asData?.value.bestStreak ?? currentStreak;
 
             return Column(
               children: [
@@ -149,9 +183,9 @@ class _MonthlyView extends ConsumerWidget {
                   streakDays: currentStreak,
                   bestStreak: bestStreak,
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 AmalMonthlyHeatmap(insights: insights),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 AmalPrayerDonutChart(
                   jamaatCount: insights.jamaatCount,
                   aloneCount: insights.aloneCount,
@@ -159,7 +193,7 @@ class _MonthlyView extends ConsumerWidget {
                   missedCount: insights.missedFarzCount,
                   title: isUrdu ? 'ماہانہ نمازیں' : 'Monthly Prayers Breakdown',
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 _buildQuickMetricsGrid(
                   context,
                   isDark: isDark,
@@ -187,6 +221,8 @@ class _YearlyView extends ConsumerWidget {
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
     final yearlyAsync = ref.watch(amalYearlyInsightsProvider);
     final refDate = ref.watch(selectedInsightDateProvider);
+    final now = DateTime.now();
+    final isCurrentYear = refDate.year >= now.year;
     final yearLabel = '${refDate.year}';
 
     return Column(
@@ -195,16 +231,20 @@ class _YearlyView extends ConsumerWidget {
           context: context,
           ref: ref,
           label: yearLabel,
+          isCurrentPeriod: isCurrentYear,
+          jumpLabel: isUrdu ? 'اس سال پر جائیں' : 'This Year',
           onPrevious: () {
             ref.read(selectedInsightDateProvider.notifier).state =
                 DateTime(refDate.year - 1, refDate.month, 1);
           },
-          onNext: () {
-            ref.read(selectedInsightDateProvider.notifier).state =
-                DateTime(refDate.year + 1, refDate.month, 1);
-          },
+          onNext: isCurrentYear
+              ? null
+              : () {
+                  ref.read(selectedInsightDateProvider.notifier).state =
+                      DateTime(refDate.year + 1, refDate.month, 1);
+                },
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         yearlyAsync.when(
           loading: () => const Padding(
             padding: EdgeInsets.all(32),
@@ -215,7 +255,7 @@ class _YearlyView extends ConsumerWidget {
             return Column(
               children: [
                 AmalYearlyTrendChart(insights: insights),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 AmalPrayerDonutChart(
                   jamaatCount: insights.totalJamaatCount,
                   aloneCount: insights.totalAloneCount,
@@ -224,7 +264,7 @@ class _YearlyView extends ConsumerWidget {
                   missedCount: insights.totalMissedFarzCount,
                   title: isUrdu ? 'سالانہ نمازوں کا جائزہ' : 'Yearly Prayer Habits',
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 _buildQuickMetricsGrid(
                   context,
                   isDark: isDark,
@@ -247,54 +287,118 @@ Widget _buildDateNavigator({
   required BuildContext context,
   required WidgetRef ref,
   required String label,
+  required bool isCurrentPeriod,
+  required String jumpLabel,
   required VoidCallback onPrevious,
-  required VoidCallback onNext,
+  required VoidCallback? onNext,
 }) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
+  final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
+  final gold = isDark ? const Color(0xFFE7CE8E) : const Color(0xFF9A762A);
 
-  return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    decoration: BoxDecoration(
-      color: HubColors.surface(isDark),
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(
-        color: HubColors.borderSubtle(isDark),
-        width: 0.8,
-      ),
-    ),
+  return HubEditorialCard(
+    tone: HubEditorialTone.parchment,
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        IconButton(
-          onPressed: onPrevious,
-          icon: const Icon(Icons.chevron_left_rounded, size: 22),
-          tooltip: 'Previous',
+        _PeriodArrowBtn(
+          icon: isUrdu ? PhosphorIcons.caretRight : PhosphorIcons.caretLeft,
+          isDark: isDark,
+          onTap: () {
+            if (!isTestBinding) HapticFeedback.selectionClick();
+            onPrevious();
+          },
         ),
         Expanded(
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontFamily: 'Urbanist',
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: HubColors.accentText(isDark),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Directionality(
+                textDirection: isUrdu ? TextDirection.rtl : TextDirection.ltr,
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: localizedFontFamily(context),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: isCurrentPeriod ? gold : HubColors.textPrimary(isDark),
+                  ),
+                ),
               ),
-            ),
+              if (!isCurrentPeriod)
+                GestureDetector(
+                  onTap: () {
+                    if (!isTestBinding) HapticFeedback.selectionClick();
+                    ref.read(selectedInsightDateProvider.notifier).state =
+                        DateTime.now();
+                  },
+                  child: Text(
+                    jumpLabel,
+                    style: TextStyle(
+                      fontFamily: localizedFontFamily(context),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: gold,
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
-        IconButton(
-          onPressed: onNext,
-          icon: const Icon(Icons.chevron_right_rounded, size: 22),
-          tooltip: 'Next',
+        _PeriodArrowBtn(
+          icon: isUrdu ? PhosphorIcons.caretLeft : PhosphorIcons.caretRight,
+          isDark: isDark,
+          onTap: onNext == null
+              ? null
+              : () {
+                  if (!isTestBinding) HapticFeedback.selectionClick();
+                  onNext();
+                },
         ),
       ],
     ),
   );
+}
+
+class _PeriodArrowBtn extends StatelessWidget {
+  const _PeriodArrowBtn({
+    required this.icon,
+    required this.isDark,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final bool isDark;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return Material(
+      color: isDark
+          ? Colors.white.withValues(alpha: enabled ? 0.07 : 0.03)
+          : Colors.black.withValues(alpha: enabled ? 0.045 : 0.02),
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: SizedBox(
+          width: 32,
+          height: 32,
+          child: Icon(
+            icon,
+            size: 16,
+            color: enabled
+                ? HubColors.textPrimary(isDark)
+                : HubColors.textMuted(isDark).withValues(alpha: 0.45),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 Widget _buildQuickMetricsGrid(
@@ -310,26 +414,22 @@ Widget _buildQuickMetricsGrid(
     (
       isUrdu ? 'سننِ رواتب' : 'Sunan Rawatib',
       isUrdu ? '$sunanRakats رکعات' : '$sunanRakats rakats',
-      Icons.auto_awesome_rounded,
-      HubColors.accentText(isDark),
+      PhosphorIcons.handsPraying,
     ),
     (
       isUrdu ? 'تلاوتِ قرآن' : 'Quran Read',
       isUrdu ? '$quranPages صفحات' : '$quranPages pages',
-      Icons.menu_book_rounded,
-      const Color(0xFF2E8B75),
+      PhosphorIcons.bookOpenText,
     ),
     (
       isUrdu ? 'روزے' : 'Fasts Kept',
       isUrdu ? '$fastingDays دن' : '$fastingDays days',
-      Icons.wb_sunny_outlined,
-      HubColors.goldAccent,
+      PhosphorIcons.sunHorizon,
     ),
     (
       isUrdu ? 'صدقہ و خیرات' : 'Sadaqah Given',
       isUrdu ? '$sadaqahDays دن' : '$sadaqahDays days',
-      Icons.favorite_outline_rounded,
-      const Color(0xFFE07A5F),
+      PhosphorIcons.heart,
     ),
   ];
 
@@ -340,23 +440,21 @@ Widget _buildQuickMetricsGrid(
     itemCount: metrics.length,
     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
       crossAxisCount: 2,
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      childAspectRatio: 2.2,
+      crossAxisSpacing: 10,
+      mainAxisSpacing: 10,
+      childAspectRatio: 2.15,
     ),
     itemBuilder: (context, index) {
       final m = metrics[index];
       return HubCard(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: m.$4.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(m.$3, size: 18, color: m.$4),
+            HubIconBadge(
+              icon: m.$3,
+              size: 36,
+              iconSize: 17,
+              borderRadius: 11,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -368,27 +466,27 @@ Widget _buildQuickMetricsGrid(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                  Text(
-                    m.$1,
-                    style: TextStyle(
-                      fontFamily: isUrdu ? urduFontFamily : latinFontFamily,
-                      fontSize: 11,
-                      height: isUrdu ? 1.45 : 1.2,
-                      color: HubColors.textSecondary(isDark),
+                    Text(
+                      m.$1,
+                      style: TextStyle(
+                        fontFamily: localizedFontFamily(context),
+                        fontSize: 11,
+                        height: isUrdu ? 1.45 : 1.2,
+                        color: HubColors.textSecondary(isDark),
+                      ),
                     ),
-                  ),
-                  Text(
-                    m.$2,
-                    style: TextStyle(
-                      fontFamily: isUrdu ? urduFontFamily : latinFontFamily,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      height: isUrdu ? 1.45 : 1.25,
-                      color: HubColors.textPrimary(isDark),
+                    Text(
+                      m.$2,
+                      style: TextStyle(
+                        fontFamily: localizedFontFamily(context),
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        height: isUrdu ? 1.45 : 1.25,
+                        color: HubColors.textPrimary(isDark),
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -397,4 +495,3 @@ Widget _buildQuickMetricsGrid(
     },
   );
 }
-

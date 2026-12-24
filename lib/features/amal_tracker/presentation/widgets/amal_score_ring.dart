@@ -1,34 +1,43 @@
 import 'dart:io' show Platform;
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:muslim_hub/core/components/hub_badge.dart';
-import 'package:muslim_hub/core/components/hub_card.dart';
+import 'package:muslim_hub/core/components/hub_editorial_card.dart';
 import 'package:muslim_hub/core/extensions/number_localization.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
+import 'package:muslim_hub/core/theme/hub_physics.dart';
 import 'package:muslim_hub/core/theme/hub_spacing.dart';
 import 'package:muslim_hub/core/typography/app_typography.dart';
+import 'package:muslim_hub/core/typography/localized_font.dart';
+import 'package:muslim_hub/core/typography/runtime_clock_font_loader.dart';
 import 'package:muslim_hub/features/amal_tracker/application/amal_logic.dart';
+import 'package:muslim_hub/features/amal_tracker/application/amal_provider.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
-class AmalScoreRing extends StatefulWidget {
+/// Unified Warm Parchment Spiritual Fulfillment Hero with integrated Day
+/// Switcher, Illuminated Antique Gold animated ring, and Outfit numerals.
+class AmalScoreRing extends ConsumerStatefulWidget {
   const AmalScoreRing({super.key, required this.record, this.onTap});
 
   final DailyAmalRecord record;
   final VoidCallback? onTap;
 
   @override
-  State<AmalScoreRing> createState() => _AmalScoreRingState();
+  ConsumerState<AmalScoreRing> createState() => _AmalScoreRingState();
 }
 
-class _AmalScoreRingState extends State<AmalScoreRing>
+class _AmalScoreRingState extends ConsumerState<AmalScoreRing>
     with SingleTickerProviderStateMixin {
   late final AnimationController _progressController;
   late Animation<double> _scoreAnimation;
   double _currentProgress = 0.0;
   late double _targetProgress;
 
-  bool get _isTestBinding =>
-      Platform.environment.containsKey('FLUTTER_TEST');
+  bool get _isTestBinding => Platform.environment.containsKey('FLUTTER_TEST');
 
   @override
   void initState() {
@@ -38,7 +47,7 @@ class _AmalScoreRingState extends State<AmalScoreRing>
       vsync: this,
       duration: _isTestBinding
           ? Duration.zero
-          : const Duration(milliseconds: 700),
+          : const Duration(milliseconds: 680),
     );
     _scoreAnimation = Tween<double>(begin: 0.0, end: _targetProgress).animate(
       CurvedAnimation(
@@ -54,6 +63,7 @@ class _AmalScoreRingState extends State<AmalScoreRing>
       _currentProgress = _targetProgress;
     } else {
       _progressController.forward();
+      RuntimeClockFontLoader.ensureLoaded();
     }
   }
 
@@ -93,67 +103,167 @@ class _AmalScoreRingState extends State<AmalScoreRing>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
+    final selectedDate = ref.watch(selectedAmalDateProvider);
     final score = widget.record.spiritualScore;
-    final useWarmAccent = score < 40;
+    final gold = isDark ? const Color(0xFFE7CE8E) : const Color(0xFF9A762A);
 
-    return HubCard(
+    final now = DateTime.now();
+    final isToday = selectedDate.year == now.year &&
+        selectedDate.month == now.month &&
+        selectedDate.day == now.day;
+    final isYesterday = selectedDate.year == now.year &&
+        selectedDate.month == now.month &&
+        selectedDate.day == now.day - 1;
+
+    final localeCode = isUrdu ? 'ur' : 'en';
+    final dateLabel = isToday
+        ? (isUrdu
+              ? 'آج، ${DateFormat('d MMM', localeCode).format(selectedDate)}'
+              : 'Today, ${DateFormat('d MMM').format(selectedDate)}')
+        : isYesterday
+        ? (isUrdu
+              ? 'کل، ${DateFormat('d MMM', localeCode).format(selectedDate)}'
+              : 'Yesterday, ${DateFormat('d MMM').format(selectedDate)}')
+        : DateFormat('EEE, d MMM yyyy', localeCode).format(selectedDate);
+
+    return HubEditorialCard(
+      tone: HubEditorialTone.parchment,
       onTap: widget.onTap,
-      padding: HubSpacing.cardPadding,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Integrated Compact Day Switcher Header
           Row(
             children: [
-              // Single clean radial progress ring (no yellow mid-sweep flip or overlapping dots)
-              RepaintBoundary(
-                child: SizedBox(
-                  width: 86,
-                  height: 86,
-                  child: AnimatedBuilder(
-                    animation: _progressController,
-                    builder: (context, _) {
-                      final animatedProgress = _scoreAnimation.value.clamp(
-                        0.0,
-                        1.0,
-                      );
-                      final displayedPercent = (animatedProgress * 100).round();
-                      return CustomPaint(
-                        painter: _ScoreArcPainter(
-                          score: animatedProgress,
-                          useWarmAccent: useWarmAccent,
-                          isDark: isDark,
-                        ),
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                '${displayedPercent.toLocalizedNumber(context)}%',
-                                style: TextStyle(
-                                  fontFamily: 'Urbanist',
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w800,
-                                  color: HubColors.textPrimary(isDark),
-                                  letterSpacing: -0.5,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                              Text(
-                                isUrdu ? 'مکمل' : 'Fulfilled',
-                                style: TextStyle(
-                                  fontFamily: isUrdu
-                                      ? HubTypography.urduFontFamily
-                                      : 'Urbanist',
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: HubColors.textMuted(isDark),
-                                  height: isUrdu ? 1.4 : 1.2,
-                                ),
-                              ),
-                            ],
+              _DayArrowButton(
+                icon: isUrdu
+                    ? PhosphorIcons.caretRight
+                    : PhosphorIcons.caretLeft,
+                isDark: isDark,
+                onTap: () {
+                  if (!_isTestBinding) HapticFeedback.selectionClick();
+                  ref.read(selectedAmalDateProvider.notifier).state =
+                      selectedDate.subtract(const Duration(days: 1));
+                },
+              ),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      dateLabel,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: localizedFontFamily(context),
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: isToday ? gold : HubColors.textPrimary(isDark),
+                        height: isUrdu ? 1.45 : 1.2,
+                      ),
+                    ),
+                    if (!isToday)
+                      GestureDetector(
+                        onTap: () {
+                          if (!_isTestBinding) HapticFeedback.selectionClick();
+                          ref.read(selectedAmalDateProvider.notifier).state =
+                              DateTime.now();
+                        },
+                        child: Text(
+                          isUrdu ? 'آج پر جائیں' : 'Jump to Today',
+                          style: TextStyle(
+                            fontFamily: localizedFontFamily(context),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: gold,
                           ),
                         ),
+                      ),
+                  ],
+                ),
+              ),
+              _DayArrowButton(
+                icon: isUrdu
+                    ? PhosphorIcons.caretLeft
+                    : PhosphorIcons.caretRight,
+                isDark: isDark,
+                onTap: isToday
+                    ? null
+                    : () {
+                        if (!_isTestBinding) HapticFeedback.selectionClick();
+                        ref.read(selectedAmalDateProvider.notifier).state =
+                            selectedDate.add(const Duration(days: 1));
+                      },
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 14),
+
+          // Progress Ring + Fulfillment Message
+          Row(
+            children: [
+              RepaintBoundary(
+                child: SizedBox(
+                  width: 84,
+                  height: 84,
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: RuntimeClockFontLoader.isLoaded,
+                    builder: (context, outfitReady, _) {
+                      final numFamily = isUrdu
+                          ? HubTypography.urduFontFamily
+                          : (outfitReady
+                                ? RuntimeClockFontLoader.family
+                                : 'Urbanist');
+                      return AnimatedBuilder(
+                        animation: _progressController,
+                        builder: (context, _) {
+                          final animatedProgress = _scoreAnimation.value.clamp(
+                            0.0,
+                            1.0,
+                          );
+                          final displayedPercent =
+                              (animatedProgress * 100).round();
+                          return CustomPaint(
+                            painter: _ScoreArcPainter(
+                              score: animatedProgress,
+                              isDark: isDark,
+                            ),
+                            child: Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '${displayedPercent.toLocalizedNumber(context)}%',
+                                    style: TextStyle(
+                                      fontFamily: numFamily,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w700,
+                                      fontVariations: (!isUrdu && outfitReady)
+                                          ? const [FontVariation('wght', 700)]
+                                          : null,
+                                      color: HubColors.textPrimary(isDark),
+                                      letterSpacing: -0.5,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                  Text(
+                                    isUrdu ? 'مکمل' : 'Fulfilled',
+                                    style: TextStyle(
+                                      fontFamily: localizedFontFamily(context),
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: HubColors.textMuted(isDark),
+                                      height: isUrdu ? 1.4 : 1.2,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
                       );
                     },
                   ),
@@ -162,7 +272,6 @@ class _AmalScoreRingState extends State<AmalScoreRing>
 
               const SizedBox(width: HubSpacing.lg),
 
-              // Summary Text & Stats
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,14 +290,14 @@ class _AmalScoreRingState extends State<AmalScoreRing>
                         if (widget.onTap != null)
                           Icon(
                             isUrdu
-                                ? Icons.arrow_back_ios_new_rounded
-                                : Icons.arrow_forward_ios_rounded,
-                            size: 13,
+                                ? Icons.chevron_left_rounded
+                                : Icons.chevron_right_rounded,
+                            size: 18,
                             color: HubColors.textMuted(isDark),
                           ),
                       ],
                     ),
-                    const SizedBox(height: HubSpacing.xxs),
+                    const SizedBox(height: 4),
                     Text(
                       score >= 80
                           ? (isUrdu
@@ -202,10 +311,8 @@ class _AmalScoreRingState extends State<AmalScoreRing>
                                 ? 'آغاز کیجیے! ہر چھوٹا عمل قیمتی ہے۔'
                                 : 'A fresh day for mercy and good deeds.'),
                       style: TextStyle(
-                        fontFamily: isUrdu
-                            ? HubTypography.urduFontFamily
-                            : 'Urbanist',
-                        fontSize: 12,
+                        fontFamily: localizedFontFamily(context),
+                        fontSize: 12.5,
                         color: HubColors.textSecondary(isDark),
                         height: isUrdu ? 1.45 : 1.35,
                       ),
@@ -216,12 +323,12 @@ class _AmalScoreRingState extends State<AmalScoreRing>
             ],
           ),
 
-          const SizedBox(height: HubSpacing.md),
+          const SizedBox(height: 14),
 
-          // Badges Row
+          // Summary Pills
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
+            physics: kHubScrollPhysics,
             child: Row(
               children: [
                 HubBadge(
@@ -241,7 +348,7 @@ class _AmalScoreRingState extends State<AmalScoreRing>
                   type: widget.record.rawatib.completedRakats >= 10
                       ? HubBadgeType.success
                       : HubBadgeType.neutral,
-                  icon: PhosphorIcons.sparkle,
+                  icon: PhosphorIcons.handsPraying,
                 ),
                 const SizedBox(width: HubSpacing.xs),
                 HubBadge(
@@ -277,16 +384,52 @@ class _AmalScoreRingState extends State<AmalScoreRing>
   }
 }
 
-class _ScoreArcPainter extends CustomPainter {
-  final double score;
-  final bool useWarmAccent;
-  final bool isDark;
+class _DayArrowButton extends StatelessWidget {
+  const _DayArrowButton({
+    required this.icon,
+    required this.isDark,
+    required this.onTap,
+  });
 
-  _ScoreArcPainter({
+  final IconData icon;
+  final bool isDark;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return Material(
+      color: isDark
+          ? Colors.white.withValues(alpha: enabled ? 0.07 : 0.03)
+          : Colors.black.withValues(alpha: enabled ? 0.045 : 0.02),
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: SizedBox(
+          width: 32,
+          height: 32,
+          child: Icon(
+            icon,
+            size: 16,
+            color: enabled
+                ? HubColors.textPrimary(isDark)
+                : HubColors.textMuted(isDark).withValues(alpha: 0.45),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ScoreArcPainter extends CustomPainter {
+  const _ScoreArcPainter({
     required this.score,
-    required this.useWarmAccent,
     required this.isDark,
   });
+
+  final double score;
+  final bool isDark;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -294,11 +437,10 @@ class _ScoreArcPainter extends CustomPainter {
     final radius = (size.width - 10) / 2;
     final rect = Rect.fromCircle(center: center, radius: radius);
 
-    // Subtle recessed track
     final trackPaint = Paint()
       ..color = isDark
-          ? Colors.white.withValues(alpha: 0.08)
-          : HubColors.borderSubtle(false)
+          ? Colors.white.withValues(alpha: 0.09)
+          : const Color(0xFFE3DAC9)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 6.5;
 
@@ -309,9 +451,8 @@ class _ScoreArcPainter extends CustomPainter {
     const startAngle = -math.pi / 2;
     final sweepAngle = 2 * math.pi * score.clamp(0.0, 1.0);
 
-    final arcColor = useWarmAccent
-        ? (isDark ? const Color(0xFFF59E0B) : const Color(0xFFD97706))
-        : (isDark ? const Color(0xFF10B981) : const Color(0xFF059669));
+    final arcColor =
+        isDark ? const Color(0xFFE7CE8E) : const Color(0xFF9A762A);
 
     final arcPaint = Paint()
       ..color = arcColor
@@ -324,8 +465,6 @@ class _ScoreArcPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ScoreArcPainter oldDelegate) {
-    return oldDelegate.score != score ||
-        oldDelegate.useWarmAccent != useWarmAccent ||
-        oldDelegate.isDark != isDark;
+    return oldDelegate.score != score || oldDelegate.isDark != isDark;
   }
 }

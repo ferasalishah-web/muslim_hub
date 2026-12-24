@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:muslim_hub/core/components/hub_card.dart';
 import 'package:muslim_hub/core/components/hub_dialog.dart';
+import 'package:muslim_hub/core/design_system/hub_design_tokens.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
 import 'package:muslim_hub/core/typography/app_typography.dart';
 import 'package:muslim_hub/features/amal_tracker/application/amal_logic.dart';
@@ -183,8 +184,9 @@ class QadhaUmriCard extends StatelessWidget {
             Navigator.pop(context);
           },
           style: ElevatedButton.styleFrom(
-            backgroundColor: HubColors.sagePrimary,
-            foregroundColor: Colors.white,
+            backgroundColor: HubDesignTokens.primaryButtonBg(isDark),
+            foregroundColor: HubDesignTokens.primaryButtonFg(isDark),
+            elevation: 0,
           ),
           child: const Text('Save'),
         ),

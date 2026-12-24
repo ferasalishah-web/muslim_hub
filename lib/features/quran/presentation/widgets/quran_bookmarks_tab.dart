@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:muslim_hub/core/components/hub_section_header.dart';
+import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:muslim_hub/core/components/artwork/hub_art_primitives.dart';
 import 'package:muslim_hub/core/di/di_container.dart';
 import 'package:muslim_hub/core/navigation/app_routes.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
+import 'package:muslim_hub/core/theme/hub_physics.dart';
 import 'package:muslim_hub/data/models/quran_models.dart';
 import 'package:muslim_hub/data/services/bookmark_service.dart';
 import 'package:muslim_hub/l10n/app_localization_ext.dart';
@@ -75,7 +78,7 @@ class QuranBookmarksTab extends ConsumerWidget {
       if (pageBookmarks.isNotEmpty) {
         items.add(
           Padding(
-            padding: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.only(top: 16),
             child: _SectionLabel(
               label: isUrdu ? 'محفوظ آیات' : 'Bookmarked Ayahs',
               palette: palette,
@@ -107,7 +110,7 @@ class QuranBookmarksTab extends ConsumerWidget {
 
     return ListView.separated(
       key: const Key('quran-bookmarks-list'),
-      physics: const BouncingScrollPhysics(),
+      physics: kHubScrollPhysics,
       padding: padding,
       itemCount: items.length,
       separatorBuilder: (context, index) => const SizedBox(height: 8),
@@ -148,19 +151,9 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
-    return Padding(
+    return HubSectionHeader(
+      title: label,
       padding: const EdgeInsets.only(bottom: 2, left: 2, right: 2),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
-          fontSize: 12.5,
-          fontWeight: FontWeight.w700,
-          color: palette.subtitle,
-          letterSpacing: isUrdu ? 0 : 0.3,
-        ),
-      ),
     );
   }
 }
@@ -183,7 +176,7 @@ class HafiziBookmarkCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
-    final fontFamily = isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist';
+    final fontFamily = isUrdu ? urduFontFamily : 'Urbanist';
     final printedPage = (bookmark.page + 1).toLocalizedNumber(context);
     final juz = bookmark.juzNumber.toLocalizedNumber(context);
     final categoryLabel = bookmark.type == HafizBookmarkType.general
@@ -284,7 +277,7 @@ class _BookmarkCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(quranViewSettingsNotifierProvider);
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
-    final fontFamily = isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist';
+    final fontFamily = isUrdu ? urduFontFamily : 'Urbanist';
     final surahName = isUrdu
         ? SurahNamesProvider.getUrduName(surah.surahNumber)
         : surah.englishName;
@@ -379,7 +372,7 @@ class BookmarkEmptyArch extends StatelessWidget {
   Widget build(BuildContext context) {
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final fontFamily = isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist';
+    final fontFamily = isUrdu ? urduFontFamily : 'Urbanist';
     return Center(
       key: const Key('quran-bookmarks-empty'),
       child: Padding(

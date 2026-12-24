@@ -98,127 +98,160 @@ Future<ProviderContainer> _pumpOnboarding(
 }
 
 void main() {
-  testWidgets('step 1 starts with English default and shows segmented language pills', (tester) async {
-    await _pumpOnboarding(tester);
+  testWidgets(
+    'step 1 starts with English default and shows language & appearance selectors',
+    (tester) async {
+      await _pumpOnboarding(tester);
 
-    expect(find.text('Welcome to Muslim Hub'), findsOneWidget);
-    expect(find.byKey(const ValueKey('lang_en')), findsOneWidget);
-    expect(find.byKey(const ValueKey('lang_ur')), findsOneWidget);
-    expect(find.text('Continue'), findsOneWidget);
-  });
+      expect(find.text('Welcome to Muslim Hub'), findsOneWidget);
+      expect(find.byKey(const ValueKey('onboarding_lang_en')), findsOneWidget);
+      expect(find.byKey(const ValueKey('onboarding_lang_ur')), findsOneWidget);
+      expect(find.text('Appearance'), findsOneWidget);
+      expect(find.text('Continue'), findsOneWidget);
+    },
+  );
 
-  testWidgets('switching language to Urdu updates UI to Nastaleeq', (tester) async {
+  testWidgets('switching language to Urdu updates UI cleanly', (tester) async {
     final container = await _pumpOnboarding(tester);
 
-    await tester.tap(find.byKey(const ValueKey('lang_ur')));
+    await tester.tap(find.byKey(const ValueKey('onboarding_lang_ur')));
     await tester.pump(const Duration(milliseconds: 350));
 
-    expect(container.read(appSettingsNotifierProvider).language, AppLanguage.ur);
-    expect(find.text('خوش آمدید'), findsOneWidget);
+    expect(
+      container.read(appSettingsNotifierProvider).language,
+      AppLanguage.ur,
+    );
+    expect(find.text('مسلم ہب میں خوش آمدید'), findsOneWidget);
     expect(find.text('آگے بڑھیں'), findsOneWidget);
   });
 
-  testWidgets('advances through Living Mushaf to Horizon Location step', (tester) async {
+  testWidgets(
+    'advances through Focus Goals to Horizon Location with shared HubLocationSetupPanel',
+    (tester) async {
+      await _pumpOnboarding(tester);
+
+      // Step 1 -> Step 2 (Daily Spiritual Focus)
+      await tester.tap(find.text('Continue'));
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('Personalize Your Journey'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('onboarding_goal_prayers')),
+        findsOneWidget,
+      );
+
+      // Step 2 -> Step 3 (Horizon Location + shared HubLocationSetupPanel)
+      await tester.tap(find.text('Continue'));
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(find.text('Accurate times for your sky'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('hub_location_auto_card')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('hub_location_manual_card')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('back button navigates back to step 1 from step 2', (
+    tester,
+  ) async {
     await _pumpOnboarding(tester);
 
-    // Step 1 -> Step 2 (Living Mushaf)
     await tester.tap(find.text('Continue'));
     await tester.pump(const Duration(milliseconds: 350));
-    expect(find.text('Read & listen like a real Mushaf'), findsOneWidget);
+    expect(find.text('Personalize Your Journey'), findsOneWidget);
 
-    // Step 2 -> Step 3 (Horizon Location)
-    await tester.tap(find.text('Continue'));
-    await tester.pump(const Duration(milliseconds: 350));
-
-    expect(find.text('Accurate times for your sky'), findsOneWidget);
-    expect(find.byKey(const ValueKey('loc_auto')), findsOneWidget);
-    expect(find.byKey(const ValueKey('loc_manual')), findsOneWidget);
-  });
-
-  testWidgets('back button navigates back to step 1 from step 2', (tester) async {
-    await _pumpOnboarding(tester);
-
-    await tester.tap(find.text('Continue'));
-    await tester.pump(const Duration(milliseconds: 350));
-    expect(find.text('Read & listen like a real Mushaf'), findsOneWidget);
-
-    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.tap(find.byKey(const ValueKey('onboarding_back_btn')));
     await tester.pump(const Duration(milliseconds: 350));
 
     expect(find.text('Welcome to Muslim Hub'), findsOneWidget);
   });
 
-  testWidgets('location continue triggers auto location request and advances to notifications', (tester) async {
-    final container = await _pumpOnboarding(
-      tester,
-      useTestLocationNotifier: true,
-    );
+  testWidgets(
+    'location continue triggers auto location request and advances to notifications',
+    (tester) async {
+      final container = await _pumpOnboarding(
+        tester,
+        useTestLocationNotifier: true,
+      );
 
-    await tester.tap(find.text('Continue'));
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.tap(find.text('Continue'));
-    await tester.pump(const Duration(milliseconds: 350));
+      await tester.tap(find.text('Continue'));
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.tap(find.text('Continue'));
+      await tester.pump(const Duration(milliseconds: 350));
 
-    expect(find.text('Accurate times for your sky'), findsOneWidget);
+      expect(find.text('Accurate times for your sky'), findsOneWidget);
 
-    await tester.tap(find.text('Continue'));
-    await tester.pump(const Duration(milliseconds: 350));
+      await tester.tap(find.text('Continue'));
+      await tester.pump(const Duration(milliseconds: 350));
 
-    final locationNotifier = container.read(userLocationNotifierProvider.notifier) as _TestUserLocationNotifier;
-    expect(locationNotifier.autoRequestsIfNeeded, 1);
+      final locationNotifier =
+          container.read(userLocationNotifierProvider.notifier)
+              as _TestUserLocationNotifier;
+      expect(locationNotifier.autoRequestsIfNeeded, 1);
 
-    expect(find.text('Never miss Fajr again'), findsOneWidget);
-    expect(find.text('Get Started'), findsOneWidget);
-    expect(find.text('Skip for now'), findsOneWidget);
-  });
+      expect(find.text('Never miss a sacred moment'), findsOneWidget);
+      expect(find.text('Enable Adhan & Begin'), findsOneWidget);
+      expect(find.text('Skip for now'), findsOneWidget);
+    },
+  );
 
-  testWidgets('notifications step tapping Get Started requests permissions and sets onboarding complete flag', (tester) async {
-    final service = _TestNotificationService();
-    final container = await _pumpOnboarding(
-      tester,
-      notificationService: service,
-      useTestLocationNotifier: true,
-    );
+  testWidgets(
+    'notifications step tapping Enable Adhan & Begin requests permissions and sets onboarding complete flag',
+    (tester) async {
+      final service = _TestNotificationService();
+      final container = await _pumpOnboarding(
+        tester,
+        notificationService: service,
+        useTestLocationNotifier: true,
+      );
 
-    await tester.tap(find.text('Continue'));
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.tap(find.text('Continue'));
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.tap(find.text('Continue'));
-    await tester.pump(const Duration(milliseconds: 350));
+      await tester.tap(find.text('Continue'));
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.tap(find.text('Continue'));
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.tap(find.text('Continue'));
+      await tester.pump(const Duration(milliseconds: 350));
 
-    expect(find.text('Never miss Fajr again'), findsOneWidget);
+      expect(find.text('Never miss a sacred moment'), findsOneWidget);
 
-    await tester.tap(find.text('Get Started'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Enable Adhan & Begin'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
-    expect(service.permissionRequests, 1);
-    final prefs = container.read(sharedPreferencesProvider);
-    expect(prefs.getBool('onboarding_completed_v2'), isTrue);
-  });
+      expect(service.permissionRequests, 1);
+      final prefs = container.read(sharedPreferencesProvider);
+      expect(prefs.getBool('onboarding_completed_v2'), isTrue);
+    },
+  );
 
-  testWidgets('notifications step tapping skip finishes onboarding without requesting permissions', (tester) async {
-    final service = _TestNotificationService();
-    final container = await _pumpOnboarding(
-      tester,
-      notificationService: service,
-      useTestLocationNotifier: true,
-    );
+  testWidgets(
+    'notifications step tapping skip finishes onboarding without requesting permissions',
+    (tester) async {
+      final service = _TestNotificationService();
+      final container = await _pumpOnboarding(
+        tester,
+        notificationService: service,
+        useTestLocationNotifier: true,
+      );
 
-    await tester.tap(find.text('Continue'));
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.tap(find.text('Continue'));
-    await tester.pump(const Duration(milliseconds: 350));
-    await tester.tap(find.text('Continue'));
-    await tester.pump(const Duration(milliseconds: 350));
+      await tester.tap(find.text('Continue'));
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.tap(find.text('Continue'));
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.tap(find.text('Continue'));
+      await tester.pump(const Duration(milliseconds: 350));
 
-    await tester.tap(find.text('Skip for now'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Skip for now'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
-    expect(service.permissionRequests, 0);
-    final prefs = container.read(sharedPreferencesProvider);
-    expect(prefs.getBool('onboarding_completed_v2'), isTrue);
-  });
+      expect(service.permissionRequests, 0);
+      final prefs = container.read(sharedPreferencesProvider);
+      expect(prefs.getBool('onboarding_completed_v2'), isTrue);
+    },
+  );
 }

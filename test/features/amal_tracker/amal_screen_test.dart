@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:muslim_hub/data/providers/shared_prefs_provider.dart';
 import 'package:muslim_hub/features/amal_tracker/presentation/screens/amal_screen.dart';
-import 'package:muslim_hub/features/amal_tracker/presentation/widgets/amal_day_selector.dart';
 import 'package:muslim_hub/features/amal_tracker/presentation/widgets/amal_score_ring.dart';
 import 'package:muslim_hub/features/amal_tracker/presentation/widgets/insights/amal_insights_view.dart';
 import 'package:muslim_hub/features/amal_tracker/presentation/widgets/insights/amal_segmented_header.dart';
@@ -33,7 +32,6 @@ void main() {
 
     // 1. Verify Daily components exist initially
     expect(find.byType(AmalSegmentedHeader), findsOneWidget);
-    expect(find.byType(AmalDaySelector), findsOneWidget);
     expect(find.byType(AmalScoreRing), findsOneWidget);
     expect(find.text('Today'), findsOneWidget);
     expect(find.text('Weekly'), findsOneWidget);
@@ -44,9 +42,9 @@ void main() {
     await tester.tap(find.text('Weekly'));
     await tester.pumpAndSettle();
 
-    // 3. Verify Insights view is rendered and DaySelector is hidden
+    // 3. Verify Insights view is rendered and Fulfillment Hero is hidden
     expect(find.byType(AmalInsightsView), findsOneWidget);
-    expect(find.byType(AmalDaySelector), findsNothing);
+    expect(find.byType(AmalScoreRing), findsNothing);
   });
 
   testWidgets('AmalScreen GridViews declare EdgeInsets.zero to avoid phantom dead space', (

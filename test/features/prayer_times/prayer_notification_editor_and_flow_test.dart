@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:muslim_hub/core/components/hub_bottom_sheet.dart';
 import 'package:muslim_hub/core/components/sheets/battery_optimization_guide_sheet.dart';
 import 'package:muslim_hub/data/models/user_location.dart';
 import 'package:muslim_hub/data/providers/shared_prefs_provider.dart';
@@ -12,7 +13,6 @@ import 'package:muslim_hub/data/services/notification_service.dart';
 import 'package:muslim_hub/features/prayer_times/application/prayer_reliability_provider.dart';
 import 'package:muslim_hub/features/prayer_times/application/prayer_times_settings.dart';
 import 'package:muslim_hub/features/prayer_times/application/user_location_notifier.dart';
-import 'package:muslim_hub/features/prayer_times/presentation/screens/notification_sound_screen.dart';
 import 'package:muslim_hub/features/prayer_times/presentation/screens/prayer_notification_settings_screen.dart';
 import 'package:muslim_hub/features/prayer_times/presentation/widgets/adhan_status_hero_card.dart';
 import 'package:muslim_hub/features/settings/presentation/widgets/settings_palette.dart';
@@ -197,76 +197,75 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Tap Dhuhr row from main notification settings list -> opens Dhuhr editor
+        // Tap Dhuhr row from main notification settings list -> opens unified bottom sheet
+        final dhuhrRow = find.byKey(const ValueKey(PrayerNotifKey.dhuhr));
         await tester.scrollUntilVisible(
-          find.text('Dhuhr'),
+          dhuhrRow,
           180,
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Dhuhr'));
+        await tester.tap(dhuhrRow);
         await tester.pumpAndSettle();
 
-        expect(find.byType(PrayerNotificationEditorScreen), findsOneWidget);
-        expect(find.text('Dhuhr'), findsOneWidget);
-        expect(find.text('Salah Sound · Alarm Volume'), findsOneWidget);
-        expect(find.text('On exact prayer time'), findsOneWidget);
+        expect(find.byType(HubBottomSheet), findsOneWidget);
+        expect(find.text('Alert Sound'), findsOneWidget);
+        expect(find.text('Audio Channel'), findsOneWidget);
+        expect(find.text('Reminder Timing'), findsOneWidget);
 
         // 1. Test Adhan on Dhuhr -> fires Adhan sound + Alarm volume + live countdown
-        await tester.tap(find.text('Test Adhan Notification (5s)'));
+        final testButton = find.text('Test Adhan Alert (5s)');
+        await tester.ensureVisible(testButton);
+        await tester.tap(testButton);
         await tester.pump();
         expect(notif.scheduledTests.length, 1);
         expect(notif.scheduledTests.last.prayerName, 'Dhuhr');
         expect(notif.scheduledTests.last.soundAsset, 'assets/sounds/azan1.mp3');
         expect(notif.scheduledTests.last.volumeType, 'alarm');
-        expect(find.text('5s'), findsOneWidget);
+        expect(find.text('Ringing in 5s...'), findsOneWidget);
         await tester.pump(const Duration(seconds: 6));
 
-        // 2. Tap Sound -> opens full NotificationSoundScreen (with Volume Control!)
-        await tester.tap(find.text('Sound'));
-        await tester.pumpAndSettle();
-        expect(find.byType(NotificationSoundScreen), findsOneWidget);
-        expect(find.text('VOLUME CONTROL'), findsOneWidget);
-        expect(find.text('Notification Volume'), findsOneWidget);
-
-        // Switch volume stream to Notification Volume, then pick Default sound
-        await tester.scrollUntilVisible(
-          find.text('Notification Volume'),
-          150,
-          scrollable: find.byType(Scrollable).first,
+        // 2. Switch volume channel to Notification & pick Default sound inline (zero nested push!)
+        final notifVol = find.descendant(
+          of: find.byType(HubBottomSheet),
+          matching: find.text('Notification'),
         );
-        await tester.tap(find.text('Notification Volume'));
+        await tester.ensureVisible(notifVol);
+        await tester.tap(notifVol);
         await tester.pumpAndSettle();
-        await tester.scrollUntilVisible(
-          find.text('Default'),
-          -150,
-          scrollable: find.byType(Scrollable).first,
+
+        final defaultSound = find.descendant(
+          of: find.byType(HubBottomSheet),
+          matching: find.text('Default'),
         );
-        await tester.tap(find.text('Default'));
+        await tester.ensureVisible(defaultSound);
+        await tester.tap(defaultSound);
         await tester.pumpAndSettle();
 
-        // Pop back to Dhuhr editor -> Sound subtitle updates & Default test passes '' (not null)
-        await tester.pageBack();
-        await tester.pumpAndSettle();
-        expect(find.text('Default'), findsOneWidget);
-
-        await tester.tap(find.text('Test Adhan Notification (5s)'));
+        // Retest -> Default sound passes '' (not null) with notification channel
+        await tester.ensureVisible(testButton);
+        await tester.tap(testButton);
         await tester.pump();
         expect(notif.scheduledTests.length, 2);
         expect(notif.scheduledTests.last.soundAsset, '');
         expect(notif.scheduledTests.last.volumeType, 'notification');
         await tester.pump(const Duration(seconds: 6));
 
-        // 3. Tap Notification Time -> opens NotificationTimingScreen -> select 5m prep
-        await tester.tap(find.text('Notification Time'));
-        await tester.pumpAndSettle();
-        expect(find.byType(NotificationTimingScreen), findsOneWidget);
-        expect(find.text('5m Wudu prep + exact Adhan'), findsOneWidget);
-        await tester.tap(find.text('5m Wudu prep + exact Adhan'));
+        // 3. Pick 5m Wudu prep timing inline inside the same sheet
+        final prepChip = find.text('5m Wudu prep + exact Adhan');
+        await tester.ensureVisible(prepChip);
+        await tester.tap(prepChip);
         await tester.pumpAndSettle();
 
-        await tester.pageBack();
+        // Close unified sheet -> returns cleanly to PrayerNotificationSettingsScreen
+        await tester.tap(find.byIcon(Icons.close_rounded));
         await tester.pumpAndSettle();
+        expect(find.byType(HubBottomSheet), findsNothing);
+        await tester.scrollUntilVisible(
+          find.text('5m Wudu prep + exact Adhan'),
+          -200,
+          scrollable: find.byType(Scrollable).first,
+        );
         expect(find.text('5m Wudu prep + exact Adhan'), findsOneWidget);
 
         // 4. Tap Reliable Background Adhan -> opens BatteryOptimizationGuideSheet

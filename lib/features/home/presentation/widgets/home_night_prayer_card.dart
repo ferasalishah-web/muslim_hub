@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:muslim_hub/core/components/hub_card.dart';
+import 'package:muslim_hub/core/design_system/hub_design_system.dart';
 import 'package:muslim_hub/core/navigation/app_routes.dart';
-import 'package:muslim_hub/core/theme/app_colors.dart';
-import 'package:muslim_hub/core/theme/hub_spacing.dart';
 import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:muslim_hub/features/home/application/home_provider.dart';
 import 'package:muslim_hub/features/prayer_times/application/prayer_times_settings.dart';
@@ -77,19 +75,13 @@ class HomeNightPrayerCard extends ConsumerWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: HubColors.surfaceElevated(isDark),
-                          shape: BoxShape.circle,
-                        ),
-                        child: PhosphorIcon(
-                          columns[i].icon,
-                          size: 14,
-                          color: HubColors.sagePrimary,
-                        ),
+                      HubIconBadge(
+                        icon: columns[i].icon,
+                        size: 32,
+                        iconSize: 16,
+                        borderRadius: 10,
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 7),
                       Flexible(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,6 +1,5 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
+import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:muslim_hub/core/constants/app_branding.dart';
 import 'package:muslim_hub/core/theme/hub_physics.dart';
@@ -32,10 +31,9 @@ class AppInfoDialog extends StatelessWidget {
       context: context,
       barrierDismissible: true,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: Colors.black.withValues(alpha: 0.42),
+      barrierColor: Colors.black.withValues(alpha: 0.46),
       transitionDuration: const Duration(milliseconds: 180),
-      pageBuilder: (context, animation, secondaryAnimation) => BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 2.5, sigmaY: 2.5),
+      pageBuilder: (context, animation, secondaryAnimation) => RepaintBoundary(
         child: AppInfoDialog(
           title: title,
           iconAsset: iconAsset,
@@ -89,7 +87,7 @@ class AppInfoDialog extends StatelessWidget {
                       style: TextStyle(
                         color: palette.title,
                         fontFamily: isUrdu
-                            ? 'Noto Nastaliq Urdu'
+                            ? urduFontFamily
                             : 'Urbanist',
                         fontSize: 17,
                         height: isUrdu ? 1.65 : 1.2,

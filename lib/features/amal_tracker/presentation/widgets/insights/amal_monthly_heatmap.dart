@@ -11,15 +11,16 @@ class AmalMonthlyHeatmap extends ConsumerWidget {
 
   const AmalMonthlyHeatmap({super.key, required this.insights});
 
+  /// Warm Parchment → Champagne → Illuminated Antique Gold 4-step heat scale.
   Color _cellColor(int score, bool isDark) {
     if (score <= 0) {
-      return isDark ? const Color(0xFF1E2A27) : const Color(0xFFEDF3F1);
+      return isDark ? const Color(0xFF1F1D19) : const Color(0xFFF3EDE2);
     } else if (score < 40) {
-      return isDark ? const Color(0xFF28574F) : const Color(0xFFB2D5CE);
+      return isDark ? const Color(0xFF3E3422) : const Color(0xFFE7D6B2);
     } else if (score < 75) {
-      return isDark ? const Color(0xFF1D7867) : const Color(0xFF4D9E90);
+      return isDark ? const Color(0xFF7C6026) : const Color(0xFFC8A352);
     } else {
-      return HubColors.sagePrimary;
+      return isDark ? const Color(0xFFE7CE8E) : const Color(0xFF9A762A);
     }
   }
 
@@ -27,8 +28,9 @@ class AmalMonthlyHeatmap extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
+    final gold = isDark ? const Color(0xFFE7CE8E) : const Color(0xFF9A762A);
+    final now = DateTime.now();
 
-    // Calculate weekday of 1st day of month (1 = Mon, 7 = Sun)
     final firstDayWeekday = DateTime(insights.year, insights.month, 1).weekday;
     final leadingBlanks = firstDayWeekday - 1;
 
@@ -37,7 +39,7 @@ class AmalMonthlyHeatmap extends ConsumerWidget {
         : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
     return HubCard(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -47,8 +49,8 @@ class AmalMonthlyHeatmap extends ConsumerWidget {
               Text(
                 isUrdu ? 'ماہانہ روحانی سرگرمی' : 'Spiritual Heatmap',
                 style: TextStyle(
-                  fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
-                  fontSize: 16,
+                  fontFamily: localizedFontFamily(context),
+                  fontSize: 15.5,
                   fontWeight: FontWeight.w700,
                   color: HubColors.textPrimary(isDark),
                 ),
@@ -57,16 +59,15 @@ class AmalMonthlyHeatmap extends ConsumerWidget {
                 insights.monthName,
                 style: TextStyle(
                   fontFamily: 'Urbanist',
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: HubColors.sagePrimary,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: gold,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
-          // Day of week header
           Row(
             children: weekHeaders.map((header) {
               return Expanded(
@@ -74,7 +75,7 @@ class AmalMonthlyHeatmap extends ConsumerWidget {
                   child: Text(
                     header,
                     style: TextStyle(
-                      fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
+                      fontFamily: localizedFontFamily(context),
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: HubColors.textMuted(isDark),
@@ -86,7 +87,6 @@ class AmalMonthlyHeatmap extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
 
-          // Calendar Grid
           GridView.builder(
             padding: EdgeInsets.zero,
             shrinkWrap: true,
@@ -105,8 +105,14 @@ class AmalMonthlyHeatmap extends ConsumerWidget {
               final dayIndex = index - leadingBlanks;
               final record = insights.days[dayIndex];
               final date = DateTime(insights.year, insights.month, dayIndex + 1);
+              final isToday = date.year == now.year &&
+                  date.month == now.month &&
+                  date.day == now.day;
               final score = record.spiritualScore;
               final cellColor = _cellColor(score, isDark);
+              final highContrastText = score >= 75
+                  ? (isDark ? const Color(0xFF161513) : Colors.white)
+                  : HubColors.textPrimary(isDark);
 
               return InkWell(
                 borderRadius: BorderRadius.circular(8),
@@ -120,8 +126,12 @@ class AmalMonthlyHeatmap extends ConsumerWidget {
                     color: cellColor,
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: HubColors.borderSubtle(isDark).withValues(alpha: 0.4),
-                      width: 0.5,
+                      color: isToday
+                          ? gold
+                          : HubColors.borderSubtle(isDark).withValues(
+                              alpha: 0.45,
+                            ),
+                      width: isToday ? 1.5 : 0.6,
                     ),
                   ),
                   child: Center(
@@ -130,10 +140,11 @@ class AmalMonthlyHeatmap extends ConsumerWidget {
                       style: TextStyle(
                         fontFamily: 'Urbanist',
                         fontSize: 11,
-                        fontWeight: score >= 40 ? FontWeight.w700 : FontWeight.w500,
-                        color: score >= 75
-                            ? Colors.white
-                            : HubColors.textPrimary(isDark),
+                        fontWeight:
+                            (score >= 40 || isToday)
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                        color: highContrastText,
                       ),
                     ),
                   ),
@@ -141,16 +152,15 @@ class AmalMonthlyHeatmap extends ConsumerWidget {
               );
             },
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
-          // Heatmap Legend
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               Text(
                 isUrdu ? 'کم' : 'Less',
                 style: TextStyle(
-                  fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
+                  fontFamily: localizedFontFamily(context),
                   fontSize: 10,
                   color: HubColors.textMuted(isDark),
                 ),
@@ -171,7 +181,7 @@ class AmalMonthlyHeatmap extends ConsumerWidget {
               Text(
                 isUrdu ? 'زیادہ' : 'More',
                 style: TextStyle(
-                  fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
+                  fontFamily: localizedFontFamily(context),
                   fontSize: 10,
                   color: HubColors.textMuted(isDark),
                 ),
@@ -183,4 +193,3 @@ class AmalMonthlyHeatmap extends ConsumerWidget {
     );
   }
 }
-

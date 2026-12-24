@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:muslim_hub/core/utils/test_environment.dart';
 import 'package:muslim_hub/data/static_data/reciters_list.dart';
+import 'package:muslim_hub/features/quran/listen/data/listen_reciters_catalog.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -92,9 +95,17 @@ class ReciterImageService {
   Future<Directory?> _initPermanentDirectory() async {
     try {
       final appDocs = await _baseDirectoryProvider();
-      final recitersFolder = Directory(p.join(appDocs.path, 'reciter_avatars'));
+      // v2 stores clean, watermark-stripped portraits (replaces legacy v1 cache)
+      final recitersFolder = Directory(
+        p.join(appDocs.path, 'reciter_avatars_v2'),
+      );
       if (!recitersFolder.existsSync()) {
         await recitersFolder.create(recursive: true);
+        // Clean up legacy watermarked v1 folder in the background if present
+        final legacyFolder = Directory(p.join(appDocs.path, 'reciter_avatars'));
+        if (legacyFolder.existsSync()) {
+          unawaited(legacyFolder.delete(recursive: true).catchError((_) => legacyFolder));
+        }
       }
       _permanentDir = recitersFolder;
       await _warmMemoryIndex(recitersFolder);
@@ -193,8 +204,13 @@ class ReciterImageService {
   }
 
   /// Ensures a single reciter's image is downloaded (if missing) and saved
-  /// permanently on disk. Deduplicates concurrent requests for the same ID.
-  Future<File?> ensureReciterImage(String identifier, String imageUrl) {
+  /// permanently on disk. Supports an optional [fallbackImageUrl] if the
+  /// primary host fails. Deduplicates concurrent requests for the same ID.
+  Future<File?> ensureReciterImage(
+    String identifier,
+    String imageUrl, {
+    String? fallbackImageUrl,
+  }) {
     final sanitized = sanitizeIdentifier(identifier);
     final syncHit = _memoryFiles[sanitized];
     if (syncHit != null) return Future.value(syncHit);
@@ -202,24 +218,47 @@ class ReciterImageService {
     return _inFlightDownloads[sanitized] ??= _loadOrDownload(
       sanitized,
       imageUrl,
+      fallbackImageUrl: fallbackImageUrl,
     ).whenComplete(() {
       _inFlightDownloads.remove(sanitized);
     });
   }
 
-  Future<File?> _loadOrDownload(String sanitized, String imageUrl) async {
+  Future<File?> _loadOrDownload(
+    String sanitized,
+    String imageUrl, {
+    String? fallbackImageUrl,
+  }) async {
     final existing = await getPermanentFile(sanitized);
     if (existing != null) return existing;
 
-    final trimmedUrl = imageUrl.trim();
-    if (!trimmedUrl.startsWith('http')) return null;
+    final candidates = <String>[
+      if (imageUrl.trim().startsWith('http')) imageUrl.trim(),
+      if (fallbackImageUrl != null &&
+          fallbackImageUrl.trim().startsWith('http') &&
+          fallbackImageUrl.trim() != imageUrl.trim())
+        fallbackImageUrl.trim(),
+    ];
+    if (candidates.isEmpty) return null;
 
     final dir = await getPermanentDirectory();
     if (dir == null) return null;
 
     final targetFile = File(p.join(dir.path, '$sanitized.jpg'));
-    final bytes = await _fetchValidImageBytes(trimmedUrl);
+    Uint8List? bytes;
+    String? matchedUrl;
+    for (final url in candidates) {
+      bytes = await _fetchValidImageBytes(url);
+      if (bytes != null) {
+        matchedUrl = url;
+        break;
+      }
+    }
     if (bytes == null) return null;
+
+    if (matchedUrl != null) {
+      bytes = await _stripWatermarkIfNeeded(bytes, matchedUrl);
+    }
 
     try {
       final tempFile = File(p.join(dir.path, '$sanitized.tmp'));
@@ -297,6 +336,63 @@ class ReciterImageService {
     return false;
   }
 
+  /// Crops the bottom 18% third-party watermark banner off `qurancentral.com`
+  /// portraits and center-crops the remaining upper area into a crisp 256×256
+  /// square portrait before persisting permanently on device.
+  Future<Uint8List> _stripWatermarkIfNeeded(
+    Uint8List rawBytes,
+    String sourceUrl,
+  ) async {
+    if (isTestBinding || !sourceUrl.toLowerCase().contains('qurancentral.com')) {
+      return rawBytes;
+    }
+    try {
+      final codec = await ui.instantiateImageCodec(rawBytes);
+      final frame = await codec.getNextFrame();
+      final src = frame.image;
+      final sw = src.width.toDouble();
+      final sh = src.height.toDouble();
+      if (sw < 64 || sh < 64) {
+        src.dispose();
+        return rawBytes;
+      }
+
+      // Discard bottom 18% watermark strip, then center-crop a square from upper 82%
+      final usableH = sh * 0.82;
+      final cropSide = usableH < sw ? usableH : sw;
+      final srcLeft = (sw - cropSide) / 2.0;
+      const srcTop = 0.0;
+      final srcRect = ui.Rect.fromLTWH(srcLeft, srcTop, cropSide, cropSide);
+
+      const outSize = 256.0;
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(
+        recorder,
+        const ui.Rect.fromLTWH(0, 0, outSize, outSize),
+      );
+      canvas.drawImageRect(
+        src,
+        srcRect,
+        const ui.Rect.fromLTWH(0, 0, outSize, outSize),
+        ui.Paint()..filterQuality = ui.FilterQuality.high,
+      );
+      src.dispose();
+
+      final picture = recorder.endRecording();
+      final outImage = await picture.toImage(outSize.toInt(), outSize.toInt());
+      final byteData = await outImage.toByteData(
+        format: ui.ImageByteFormat.png,
+      );
+      outImage.dispose();
+      if (byteData != null && byteData.lengthInBytes > _minValidImageBytes) {
+        return byteData.buffer.asUint8List();
+      }
+    } catch (e) {
+      debugPrint('[ReciterImageService] Watermark crop skipped: $e');
+    }
+    return rawBytes;
+  }
+
   Future<void> _persistHistoryManifest(Directory dir) async {
     try {
       final manifestFile = File(p.join(dir.path, '_history.json'));
@@ -350,6 +446,14 @@ class ReciterImageService {
           taskMap.putIfAbsent(
             sanitizeIdentifier(sReciter.identifier),
             () => sReciter.image,
+          );
+        }
+      }
+      for (final lReciter in kListenRecitersCatalog) {
+        if (lReciter.imageUrl.trim().startsWith('http')) {
+          taskMap.putIfAbsent(
+            sanitizeIdentifier('listen_${lReciter.id}'),
+            () => lReciter.imageUrl,
           );
         }
       }

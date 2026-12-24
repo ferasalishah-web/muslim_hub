@@ -1,16 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:muslim_hub/core/components/hub_touch_feedback.dart';
+import 'package:flutter/services.dart';
+import 'package:muslim_hub/core/design_system/hub_design_system.dart';
 import 'package:muslim_hub/core/typography/localized_font.dart';
+import 'package:muslim_hub/core/utils/test_environment.dart';
 import 'package:muslim_hub/features/settings/presentation/widgets/settings_palette.dart';
 
 class OnboardingBottomBar extends StatelessWidget {
-  final SettingsPalette palette;
-  final bool isUrdu;
-  final bool isLast;
-  final bool isLoading;
-  final VoidCallback onContinue;
-  final VoidCallback onSkip;
-
   const OnboardingBottomBar({
     super.key,
     required this.palette,
@@ -21,14 +16,24 @@ class OnboardingBottomBar extends StatelessWidget {
     required this.onSkip,
   });
 
+  final SettingsPalette palette;
+  final bool isUrdu;
+  final bool isLast;
+  final bool isLoading;
+  final VoidCallback onContinue;
+  final VoidCallback onSkip;
+
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bg = HubDesignTokens.primaryButtonBg(isDark);
+    final fg = HubDesignTokens.primaryButtonFg(isDark);
     final label = isLast
-        ? (isUrdu ? 'شروع کریں' : 'Get Started')
+        ? (isUrdu ? 'اذان فعال کریں اور شروع کریں' : 'Enable Adhan & Begin')
         : (isUrdu ? 'آگے بڑھیں' : 'Continue');
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -36,17 +41,25 @@ class OnboardingBottomBar extends StatelessWidget {
             width: double.infinity,
             height: 52,
             child: HubTouchFeedback(
-              onTap: isLoading ? null : onContinue,
+              key: const ValueKey('onboarding_continue_btn'),
+              onTap: isLoading
+                  ? null
+                  : () {
+                      if (!isTestBinding) HapticFeedback.lightImpact();
+                      onContinue();
+                    },
               borderRadius: BorderRadius.circular(16),
               scaleFactor: 0.985,
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF047857),
+                  color: bg,
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF047857).withValues(alpha: 0.28),
+                      color: Colors.black.withValues(
+                        alpha: isDark ? 0.30 : 0.12,
+                      ),
                       blurRadius: 14,
                       offset: const Offset(0, 4),
                     ),
@@ -54,12 +67,12 @@ class OnboardingBottomBar extends StatelessWidget {
                 ),
                 child: Center(
                   child: isLoading
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 22,
                           height: 22,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.2,
-                            color: Colors.white,
+                            color: fg,
                           ),
                         )
                       : Row(
@@ -73,10 +86,10 @@ class OnboardingBottomBar extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontFamily: localizedFontFamily(context),
-                                  fontSize: 16,
+                                  fontSize: 15.5,
                                   fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                  letterSpacing: 0.3,
+                                  color: fg,
+                                  letterSpacing: isUrdu ? 0 : 0.1,
                                 ),
                               ),
                             ),
@@ -85,8 +98,8 @@ class OnboardingBottomBar extends StatelessWidget {
                               isUrdu
                                   ? Icons.arrow_back_rounded
                                   : Icons.arrow_forward_rounded,
-                              size: 19,
-                              color: Colors.white,
+                              size: 18.5,
+                              color: fg,
                             ),
                           ],
                         ),
@@ -97,6 +110,7 @@ class OnboardingBottomBar extends StatelessWidget {
           if (isLast) ...[
             const SizedBox(height: 6),
             TextButton(
+              key: const ValueKey('onboarding_skip_btn'),
               onPressed: isLoading ? null : onSkip,
               child: Text(
                 isUrdu ? 'بعد میں یاد دہانی سیٹ کریں' : 'Skip for now',
@@ -104,9 +118,9 @@ class OnboardingBottomBar extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontFamily: localizedFontFamily(context),
-                  color: palette.subtitle,
+                  color: HubColors.textSecondary(isDark),
                   fontSize: 13,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -116,4 +130,3 @@ class OnboardingBottomBar extends StatelessWidget {
     );
   }
 }
-

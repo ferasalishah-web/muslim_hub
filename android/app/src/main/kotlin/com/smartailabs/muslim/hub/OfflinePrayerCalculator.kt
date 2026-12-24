@@ -70,6 +70,12 @@ object OfflinePrayerCalculator {
         madhab: String,
         highLatRule: String,
         timeZone: TimeZone = TimeZone.getDefault(),
+        fajrAdjustment: Int = 0,
+        sunriseAdjustment: Int = 0,
+        dhuhrAdjustment: Int = 0,
+        asrAdjustment: Int = 0,
+        maghribAdjustment: Int = 0,
+        ishaAdjustment: Int = 0,
     ): DailyPrayerTimes {
         val params = parametersFor(calcMethod)
         val shadowLength = if (calcMethod == "jafari" || madhab != "hanafi") 1.0 else 2.0
@@ -157,12 +163,12 @@ object OfflinePrayerCalculator {
             year = year,
             month = month,
             day = day,
-            fajr = roundToNearestMinute(tempFajr, timeZone),
-            sunrise = roundToNearestMinute(sunriseMs + params.sunriseOffset * 60_000L, timeZone),
-            dhuhr = roundToNearestMinute(dhuhrMs + params.dhuhrOffset * 60_000L, timeZone),
-            asr = roundToNearestMinute(asrMs + params.asrOffset * 60_000L, timeZone),
-            maghrib = roundToNearestMinute(tempMaghrib + params.maghribOffset * 60_000L, timeZone),
-            isha = roundToNearestMinute(tempIsha, timeZone),
+            fajr = roundToNearestMinute(tempFajr + fajrAdjustment * 60_000L, timeZone),
+            sunrise = roundToNearestMinute(sunriseMs + (params.sunriseOffset + sunriseAdjustment) * 60_000L, timeZone),
+            dhuhr = roundToNearestMinute(dhuhrMs + (params.dhuhrOffset + dhuhrAdjustment) * 60_000L, timeZone),
+            asr = roundToNearestMinute(asrMs + (params.asrOffset + asrAdjustment) * 60_000L, timeZone),
+            maghrib = roundToNearestMinute(tempMaghrib + (params.maghribOffset + maghribAdjustment) * 60_000L, timeZone),
+            isha = roundToNearestMinute(tempIsha + ishaAdjustment * 60_000L, timeZone),
         )
     }
 
@@ -184,6 +190,12 @@ object OfflinePrayerCalculator {
             config.madhab,
             config.highLatRule,
             timeZone,
+            fajrAdjustment = config.fajrOffset,
+            sunriseAdjustment = config.sunriseOffset,
+            dhuhrAdjustment = config.dhuhrOffset,
+            asrAdjustment = config.asrOffset,
+            maghribAdjustment = config.maghribOffset,
+            ishaAdjustment = config.ishaOffset,
         )
 
         val yCal = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, -1) }
@@ -197,6 +209,12 @@ object OfflinePrayerCalculator {
             config.madhab,
             config.highLatRule,
             timeZone,
+            fajrAdjustment = config.fajrOffset,
+            sunriseAdjustment = config.sunriseOffset,
+            dhuhrAdjustment = config.dhuhrOffset,
+            asrAdjustment = config.asrOffset,
+            maghribAdjustment = config.maghribOffset,
+            ishaAdjustment = config.ishaOffset,
         )
 
         val tCal = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) }
@@ -210,6 +228,12 @@ object OfflinePrayerCalculator {
             config.madhab,
             config.highLatRule,
             timeZone,
+            fajrAdjustment = config.fajrOffset,
+            sunriseAdjustment = config.sunriseOffset,
+            dhuhrAdjustment = config.dhuhrOffset,
+            asrAdjustment = config.asrOffset,
+            maghribAdjustment = config.maghribOffset,
+            ishaAdjustment = config.ishaOffset,
         )
 
         // Include the 5 obligatory prayers plus Sunrise so countdown matches HomeScreen/ForegroundPrayerService

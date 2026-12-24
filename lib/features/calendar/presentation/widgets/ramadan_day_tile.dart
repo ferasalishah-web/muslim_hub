@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:muslim_hub/core/theme/app_theme.dart';
 import 'package:muslim_hub/core/components/hub_card.dart';
 import 'package:muslim_hub/core/extensions/number_localization.dart';
+import 'package:muslim_hub/core/design_system/hub_design_tokens.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
 import 'package:muslim_hub/core/theme/hub_spacing.dart';
 import 'package:muslim_hub/data/repositories/fasting_repository.dart';
@@ -45,11 +46,13 @@ class RamadanDayTile extends ConsumerWidget {
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final background = isToday
-        ? HubColors.sagePrimary.withValues(alpha: 0.1)
+        ? HubDesignTokens.parchmentSurface(isDark)
         : HubColors.surface(isDark);
     final borderColor = isToday
-        ? HubColors.sagePrimary
+        ? HubColors.goldBorder(isDark)
         : HubColors.border(isDark);
+    final todayBg = HubDesignTokens.primaryButtonBg(isDark);
+    final todayFg = HubDesignTokens.primaryButtonFg(isDark);
 
     return HubCard(
       onTap: () => showFastingStatusSheet(context, info.date),
@@ -66,7 +69,7 @@ class RamadanDayTile extends ConsumerWidget {
             height: 58,
             decoration: BoxDecoration(
               color: isToday
-                  ? HubColors.sagePrimary
+                  ? todayBg
                   : HubColors.surfaceElevated(isDark),
               borderRadius: BorderRadius.circular(HubSpacing.radiusMd),
             ),
@@ -81,7 +84,7 @@ class RamadanDayTile extends ConsumerWidget {
                     fontSize: 19,
                     fontWeight: FontWeight.bold,
                     color: isToday
-                        ? Colors.white
+                        ? todayFg
                         : HubColors.textPrimary(isDark),
                   ),
                 ),
@@ -92,7 +95,7 @@ class RamadanDayTile extends ConsumerWidget {
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
                     color: isToday
-                        ? Colors.white.withValues(alpha: 0.85)
+                        ? todayFg.withValues(alpha: 0.85)
                         : HubColors.textMuted(isDark),
                   ),
                   overflow: TextOverflow.ellipsis,
@@ -177,7 +180,7 @@ class _TimeItem extends StatelessWidget {
     final mutedColor = HubColors.textMuted(isDark);
     return Row(
       children: [
-        Icon(icon, size: 14, color: HubColors.sagePrimary),
+        Icon(icon, size: 14, color: HubColors.goldIcon(isDark)),
         const SizedBox(width: 5),
         Flexible(
           child: Column(

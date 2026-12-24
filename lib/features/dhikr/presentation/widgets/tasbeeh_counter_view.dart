@@ -25,6 +25,7 @@ class _TasbeehCounterViewState extends ConsumerState<TasbeehCounterView>
   late final AnimationController _ambientBreatheController;
   late final Animation<double> _ambientBreatheAnimation;
   late final AnimationController _rippleController;
+  bool _isMilestoneRipple = false;
   bool _isResumed = true;
 
   bool get _isTestBinding =>
@@ -100,8 +101,18 @@ class _TasbeehCounterViewState extends ConsumerState<TasbeehCounterView>
     super.dispose();
   }
 
-  void _handleTap(TasbeehNotifier notifier) {
+  void _handleTap(TasbeehNotifier notifier, TasbeehState currentState) {
+    final nextCount = currentState.count + 1;
+    final hitMilestone =
+        nextCount == currentState.target ||
+        nextCount == 33 ||
+        nextCount == 99 ||
+        nextCount == 100;
+    if (hitMilestone) {
+      HapticFeedback.mediumImpact();
+    }
     if (!_isTestBinding && !MediaQuery.disableAnimationsOf(context)) {
+      _isMilestoneRipple = hitMilestone;
       _tapBounceController.forward(from: 0.0).then((_) {
         if (mounted) _tapBounceController.reverse();
       });
@@ -147,18 +158,18 @@ class _TasbeehCounterViewState extends ConsumerState<TasbeehCounterView>
                   HapticFeedback.selectionClick();
                   notifier.selectPreset(index);
                 },
-                selectedColor: HubColors.sagePrimary.withValues(alpha: 0.15),
+                selectedColor: HubColors.goldSurface(isDark),
                 backgroundColor: HubColors.surface(isDark),
                 labelStyle: TextStyle(
                   fontSize: 12,
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                   color: isSelected
-                      ? HubColors.sagePrimary
+                      ? HubColors.goldIcon(isDark)
                       : HubColors.textSecondary(isDark),
                 ),
                 side: BorderSide(
                   color: isSelected
-                      ? HubColors.sagePrimary
+                      ? HubColors.goldBorder(isDark)
                       : HubColors.borderSubtle(isDark),
                   width: 1,
                 ),
@@ -184,7 +195,7 @@ class _TasbeehCounterViewState extends ConsumerState<TasbeehCounterView>
                 excludeSemantics: true,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: () => _handleTap(notifier),
+                  onTap: () => _handleTap(notifier, state),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: HubSpacing.xl),
                   child: Column(
@@ -256,21 +267,55 @@ class _TasbeehCounterViewState extends ConsumerState<TasbeehCounterView>
                                   }
                                   final t = Curves.easeOutCubic
                                       .transform(_rippleController.value);
-                                  final opacity = (1.0 - t) * 0.28;
-                                  return Transform.scale(
-                                    scale: 0.88 + (t * 0.34),
-                                    child: Container(
-                                      width: dialSize,
-                                      height: dialSize,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: HubColors.sagePrimary
-                                              .withValues(alpha: opacity),
-                                          width: 3.0 * (1.0 - t * 0.6),
+                                  final rippleColor = _isMilestoneRipple
+                                      ? const Color(0xFFD4AF37)
+                                      : HubColors.goldIcon(isDark);
+                                  final opacity = (1.0 - t) *
+                                      (_isMilestoneRipple ? 0.55 : 0.30);
+                                  return Stack(
+                                    alignment: Alignment.center,
+                                    children: [
+                                      Transform.scale(
+                                        scale: 0.88 +
+                                            (t *
+                                                (_isMilestoneRipple
+                                                    ? 0.48
+                                                    : 0.34)),
+                                        child: Container(
+                                          width: dialSize,
+                                          height: dialSize,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: rippleColor.withValues(
+                                                alpha: opacity,
+                                              ),
+                                              width: (_isMilestoneRipple
+                                                      ? 4.0
+                                                      : 3.0) *
+                                                  (1.0 - t * 0.6),
+                                            ),
+                                          ),
                                         ),
                                       ),
-                                    ),
+                                      if (_isMilestoneRipple)
+                                        Transform.scale(
+                                          scale: 0.94 + (t * 0.28),
+                                          child: Container(
+                                            width: dialSize,
+                                            height: dialSize,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: rippleColor.withValues(
+                                                  alpha: opacity * 0.6,
+                                                ),
+                                                width: 1.8 * (1.0 - t * 0.5),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
                                   );
                                 },
                               ),
@@ -371,7 +416,7 @@ class _TasbeehCounterViewState extends ConsumerState<TasbeehCounterView>
                             PhosphorIcon(
                               PhosphorIcons.handTap,
                               size: 14,
-                              color: HubColors.sagePrimary,
+                              color: HubColors.goldIcon(isDark),
                             ),
                             const SizedBox(width: HubSpacing.compact),
                             Text(
@@ -466,7 +511,7 @@ class _TasbeehCounterViewState extends ConsumerState<TasbeehCounterView>
                       : PhosphorIcons.vibrate,
                   size: 22,
                   color: state.isHapticEnabled
-                      ? HubColors.sagePrimary
+                      ? HubColors.goldIcon(isDark)
                       : HubColors.textMuted(isDark),
                 ),
                 tooltip: 'Haptics Feedback',
@@ -500,7 +545,7 @@ class _CircularProgressPainter extends CustomPainter {
 
     // Active Progress Arc
     final progressPaint = Paint()
-      ..color = HubColors.sagePrimary
+      ..color = HubColors.goldIcon(isDark)
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 8.0;

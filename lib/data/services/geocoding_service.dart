@@ -175,7 +175,7 @@ class GeocodingService {
       uri,
       headers: const {
         HttpHeaders.acceptHeader: 'application/json',
-        HttpHeaders.userAgentHeader: 'MuslimPlanner/1.0 (support@muslimplanner.app)',
+        HttpHeaders.userAgentHeader: 'MuslimHub/2.1 (com.smartailabs.muslim.hub)',
       },
     ).timeout(const Duration(seconds: 6));
 

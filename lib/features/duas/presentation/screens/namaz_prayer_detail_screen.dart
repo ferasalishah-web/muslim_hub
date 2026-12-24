@@ -111,7 +111,7 @@ class _PrayerHeader extends StatelessWidget {
                       style: TextStyle(
                         color: palette.selectedTitle,
                         fontFamily: isUrdu
-                            ? 'Noto Nastaliq Urdu'
+                            ? urduFontFamily
                             : 'Urbanist',
                         fontSize: 18,
                         height: isUrdu ? 1.5 : 1.2,
@@ -219,7 +219,7 @@ class _PrayerStepCard extends StatelessWidget {
                 isUrdu ? step.titleUr : step.titleEn,
                 style: TextStyle(
                   color: palette.title,
-                  fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+                  fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
                   fontSize: 15,
                   height: isUrdu ? 1.45 : 1.25,
                   fontWeight: FontWeight.w700,
@@ -287,7 +287,7 @@ class _PrayerStepCard extends StatelessWidget {
 
 TextStyle _bodyStyle(bool isUrdu, Color color) => TextStyle(
   color: color,
-  fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+  fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
   fontSize: 13,
   height: isUrdu ? 1.55 : 1.4,
 );

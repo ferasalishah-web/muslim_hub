@@ -130,5 +130,39 @@ class PrayerDesignAndTimelineTest {
         val arabicAsr = OfflinePrayerFormatter.arabicCallPhrase(NativePrayerConfig.KEY_ASR)
         assertFalse(arabicAsr.isBlank())
     }
+
+    @Test
+    fun compactHijriAndShortLocationPreventCollapsedTruncation() {
+        val info = OfflinePrayerFormatter.HijriInfo(
+            year = 1448,
+            month1Based = 7,
+            day = 11,
+            isRamadan = false,
+            isEidWindow = false,
+        )
+        assertEquals("11 Rajab", OfflinePrayerFormatter.formatHijriCompact(info, "en"))
+        assertEquals("11 رجب", OfflinePrayerFormatter.formatHijriCompact(info, "ur"))
+
+        val cfg = NativePrayerConfig(
+            hasLocation = true,
+            latitude = 34.0151,
+            longitude = 71.5249,
+            city = "Peshawar",
+            country = "Pakistan",
+            calcMethod = "karachi",
+            madhab = "hanafi",
+            highLatRule = "angleBased",
+            notificationTimingMinutes = 0,
+            hijriCorrectionDays = 0,
+            language = "en",
+            is24Hour = false,
+            showOngoingNotification = true,
+            rules = emptyMap(),
+            mutedUntilPrayerKey = "",
+            mutedUntilMillis = 0L,
+        )
+        assertEquals("Peshawar, Pakistan", cfg.locationLabel())
+        assertEquals("Peshawar", cfg.shortLocationLabel())
+    }
 }
 

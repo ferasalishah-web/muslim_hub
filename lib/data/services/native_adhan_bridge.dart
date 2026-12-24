@@ -72,6 +72,12 @@ class NativePrayerConfigPayload {
     required this.is24Hour,
     required this.showOngoingNotification,
     required this.rules,
+    this.fajrOffset = 0,
+    this.sunriseOffset = 0,
+    this.dhuhrOffset = 0,
+    this.asrOffset = 0,
+    this.maghribOffset = 0,
+    this.ishaOffset = 0,
   });
 
   final bool hasLocation;
@@ -88,6 +94,12 @@ class NativePrayerConfigPayload {
   final bool is24Hour;
   final bool showOngoingNotification;
   final Map<String, NativePrayerRulePayload> rules;
+  final int fajrOffset;
+  final int sunriseOffset;
+  final int dhuhrOffset;
+  final int asrOffset;
+  final int maghribOffset;
+  final int ishaOffset;
 
   Map<String, dynamic> toMap() => {
     'hasLocation': hasLocation,
@@ -103,6 +115,12 @@ class NativePrayerConfigPayload {
     'language': language,
     'is24Hour': is24Hour,
     'showOngoingNotification': showOngoingNotification,
+    'fajrOffset': fajrOffset,
+    'sunriseOffset': sunriseOffset,
+    'dhuhrOffset': dhuhrOffset,
+    'asrOffset': asrOffset,
+    'maghribOffset': maghribOffset,
+    'ishaOffset': ishaOffset,
     'rules': {
       for (final entry in rules.entries) entry.key: entry.value.toMap(),
     },

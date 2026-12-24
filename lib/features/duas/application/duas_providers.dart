@@ -87,6 +87,79 @@ final duaArabicFontSizeProvider =
     NotifierProvider<DuaArabicFontSizeNotifier, double>(
         DuaArabicFontSizeNotifier.new);
 
+/// User-selected translation language for Dua Detail screen (persisted forever).
+/// Defaults to [auto] so English app mode shows English and Urdu shows Urdu.
+enum DuaTranslationMode {
+  auto,
+  english,
+  urdu,
+  both;
+
+  String label({required bool isUrdu}) => switch (this) {
+    auto => isUrdu ? 'خودکار' : 'Auto',
+    english => 'English',
+    urdu => 'اردو',
+    both => isUrdu ? 'دونوں' : 'Both',
+  };
+}
+
+class DuaTranslationModeNotifier extends Notifier<DuaTranslationMode> {
+  static const _prefKey = 'dua_translation_mode_v1';
+
+  @override
+  DuaTranslationMode build() {
+    try {
+      final prefs = ref.watch(sharedPreferencesProvider);
+      final saved = prefs.getString(_prefKey);
+      return DuaTranslationMode.values
+              .where((m) => m.name == saved)
+              .firstOrNull ??
+          DuaTranslationMode.auto;
+    } catch (_) {
+      return DuaTranslationMode.auto;
+    }
+  }
+
+  void setMode(DuaTranslationMode mode) {
+    if (state == mode) return;
+    state = mode;
+    try {
+      ref.read(sharedPreferencesProvider).setString(_prefKey, mode.name);
+    } catch (_) {}
+  }
+}
+
+final duaTranslationModeProvider =
+    NotifierProvider<DuaTranslationModeNotifier, DuaTranslationMode>(
+      DuaTranslationModeNotifier.new,
+    );
+
+/// Optional transliteration toggle for learners (persisted in SharedPreferences).
+class DuaShowTransliterationNotifier extends Notifier<bool> {
+  static const _prefKey = 'dua_show_transliteration_v1';
+
+  @override
+  bool build() {
+    try {
+      return ref.watch(sharedPreferencesProvider).getBool(_prefKey) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void toggle() {
+    state = !state;
+    try {
+      ref.read(sharedPreferencesProvider).setBool(_prefKey, state);
+    } catch (_) {}
+  }
+}
+
+final duaShowTransliterationProvider =
+    NotifierProvider<DuaShowTransliterationNotifier, bool>(
+      DuaShowTransliterationNotifier.new,
+    );
+
 /// Repetition counters per Dua session
 class DuaCountersNotifier extends Notifier<Map<String, int>> {
   @override

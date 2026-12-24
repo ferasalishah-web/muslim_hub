@@ -128,6 +128,8 @@ object AdhanAlarmScheduler {
         val anyEnabled = config.rules.values.any { it.enabled }
         val prefs = safeStorageContext(appContext).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val versionChanged = prefs.getInt(KEY_LAST_SYNCED_VERSION, -1) != appVersionCode
+        val storedAlarms = loadAlarms(appContext)
+        val hasPastDue = storedAlarms.any { it.triggerAtMillis <= nowMillis }
         val activeCount = getActiveFutureAlarmCount(appContext, nowMillis)
         val hasRolloverSlot = hasLiveSystemSlot(
             appContext,
@@ -135,7 +137,7 @@ object AdhanAlarmScheduler {
             AdhanAlarmReceiver.ACTION_ROLLOVER_COUNTDOWN,
         )
 
-        if (versionChanged || (anyEnabled && activeCount == 0) || !hasRolloverSlot) {
+        if (versionChanged || hasPastDue || (anyEnabled && activeCount == 0) || !hasRolloverSlot) {
             return syncEngine(appContext, nowMillis = nowMillis, appVersionCode = appVersionCode)
         }
 
@@ -234,6 +236,12 @@ object AdhanAlarmScheduler {
                 config.madhab,
                 config.highLatRule,
                 timeZone,
+                fajrAdjustment = config.fajrOffset,
+                sunriseAdjustment = config.sunriseOffset,
+                dhuhrAdjustment = config.dhuhrOffset,
+                asrAdjustment = config.asrOffset,
+                maghribAdjustment = config.maghribOffset,
+                ishaAdjustment = config.ishaOffset,
             )
             val hijri = OfflinePrayerFormatter.hijriInfoFor(
                 times.fajr,
@@ -466,6 +474,20 @@ object AdhanAlarmScheduler {
     fun removeAlarm(context: Context, id: Int) {
         val remaining = loadAlarms(context).filterNot { it.id == id }
         saveAlarms(context, remaining)
+    }
+
+    /**
+     * Returns the most recent stored alarm whose trigger time has arrived or passed within [windowMs],
+     * allowing an active Foreground Service to self-dispatch if an OEM throttled AlarmManager.
+     */
+    fun findDueStoredAlarm(
+        context: Context,
+        nowMillis: Long = NativeClock.now(),
+        windowMs: Long = 15 * 60 * 1000L,
+    ): NativeAdhanAlarm? {
+        return loadAlarms(context)
+            .filter { it.triggerAtMillis <= nowMillis && (nowMillis - it.triggerAtMillis) <= windowMs }
+            .maxByOrNull { it.triggerAtMillis }
     }
 
     fun cancelAllAlarms(context: Context) {

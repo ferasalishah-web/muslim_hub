@@ -3,627 +3,625 @@ import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:muslim_hub/core/components/hub_app_bar.dart';
-import 'package:muslim_hub/core/components/hub_bottom_sheet.dart';
-import 'package:muslim_hub/core/components/hub_card.dart';
-import 'package:muslim_hub/core/components/hub_toast.dart';
-import 'package:muslim_hub/core/components/hub_touch_feedback.dart';
 import 'package:muslim_hub/core/constants/app_branding.dart';
-import 'package:muslim_hub/core/theme/app_colors.dart';
-import 'package:muslim_hub/core/theme/hub_spacing.dart';
+import 'package:muslim_hub/core/design_system/hub_design_system.dart';
+import 'package:muslim_hub/core/theme/hub_physics.dart';
 import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:muslim_hub/data/models/dua_item.dart';
 import 'package:muslim_hub/features/duas/application/duas_providers.dart';
+import 'package:muslim_hub/features/duas/presentation/widgets/dua_manuscript_card.dart';
+import 'package:muslim_hub/features/duas/presentation/widgets/dua_reading_preferences_sheet.dart';
+import 'package:muslim_hub/features/duas/presentation/widgets/dua_recitation_bar.dart';
 
-/// Comprehensive, world-class Dua Detail Screen.
-/// Features authentic Arabic calligraphy (`Kitab`),
-/// Urdu Nastaleeq (`Noto Nastaliq Urdu`), scalable fonts,
-/// interactive Tasbih counter, Hadith references, virtues, and rich sharing.
-class DuaDetailScreen extends ConsumerWidget {
+/// Modular "Read & Learn" Dua Detail Sanctuary with smooth GPU-composited
+/// depth-parallax swipe transitions between Duas.
+class DuaDetailScreen extends ConsumerStatefulWidget {
   final DuaItem dua;
+  final List<DuaItem>? duas;
+  final int initialIndex;
 
   const DuaDetailScreen({
     super.key,
     required this.dua,
+    this.duas,
+    this.initialIndex = 0,
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DuaDetailScreen> createState() => _DuaDetailScreenState();
+}
+
+class _DuaDetailScreenState extends ConsumerState<DuaDetailScreen> {
+  PageController? _pageController;
+  late int _index;
+  int _lastDirection = 1;
+
+  List<DuaItem> get _items => (widget.duas != null && widget.duas!.isNotEmpty)
+      ? widget.duas!
+      : <DuaItem>[widget.dua];
+
+  @override
+  void initState() {
+    super.initState();
+    _index = widget.initialIndex.clamp(0, _items.length - 1);
+    if (_items.length > 1) {
+      _pageController = PageController(initialPage: _index);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController?.dispose();
+    super.dispose();
+  }
+
+  void _goToPage(int target) {
+    final controller = _pageController;
+    if (controller == null) return;
+    final clamped = target.clamp(0, _items.length - 1);
+    if (clamped == _index) return;
+    HapticFeedback.selectionClick();
+    controller.animateToPage(
+      clamped,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
-    final isFavorite = ref.watch(favoriteDuaIdsProvider).contains(dua.id);
     final arabicFontSize = ref.watch(duaArabicFontSizeProvider);
+    final translationMode = ref.watch(duaTranslationModeProvider);
+    final showTransliteration = ref.watch(duaShowTransliterationProvider);
+    final items = _items;
+    final current = items[_index];
+    final isFavorite = ref.watch(favoriteDuaIdsProvider).contains(current.id);
+    final hasPager = items.length > 1 && _pageController != null;
+    final progress = items.isNotEmpty ? (_index + 1) / items.length : 1.0;
 
     return Scaffold(
       backgroundColor: HubColors.background(isDark),
       appBar: HubAppBar(
-        title: dua.titleEn,
-        titleWidget: Text(
-          isUrdu && dua.titleUr.isNotEmpty ? dua.titleUr : dua.titleEn,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
-            fontSize: 16.5,
-            height: isUrdu ? 1.55 : 1.25,
-            fontWeight: FontWeight.w700,
-            color: HubColors.textPrimary(isDark),
-          ),
-        ),
+        title: '',
+        titleWidget: hasPager
+            ? Container(
+                constraints: const BoxConstraints(minWidth: 72),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4.5,
+                ),
+                decoration: BoxDecoration(
+                  color: HubColors.surface(isDark),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: HubColors.borderSubtle(isDark),
+                    width: 0.8,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    ClipRect(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        switchInCurve: Curves.easeOutQuart,
+                        switchOutCurve: Curves.easeInQuart,
+                        layoutBuilder: (currentChild, previousChildren) =>
+                            Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                ...previousChildren,
+                                ?currentChild,
+                              ],
+                            ),
+                        transitionBuilder: (child, anim) {
+                          final isIncoming =
+                              child.key == ValueKey<int>(_index);
+                          final dy = isIncoming
+                              ? 0.45 * _lastDirection
+                              : -0.45 * _lastDirection;
+                          return FadeTransition(
+                            opacity: anim,
+                            child: SlideTransition(
+                              position: Tween<Offset>(
+                                begin: Offset(0, dy),
+                                end: Offset.zero,
+                              ).animate(anim),
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: Text(
+                          '${_index + 1}',
+                          key: ValueKey<int>(_index),
+                          style: TextStyle(
+                            fontFamily: 'Urbanist',
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: HubColors.textPrimary(isDark),
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Text(
+                      ' / ${items.length}',
+                      style: TextStyle(
+                        fontFamily: 'Urbanist',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: HubColors.textMuted(isDark),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            : Text(
+                isUrdu ? 'دعا' : 'Supplication',
+                style: TextStyle(
+                  fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  color: HubColors.textPrimary(isDark),
+                ),
+              ),
         showBackButton: true,
         onBack: () => Navigator.of(context).pop(),
         actions: [
-          // Font zoom button
           IconButton(
-            tooltip: 'Adjust Font Size',
+            tooltip: isUrdu ? 'فونٹ اور ترجمہ' : 'Reading & Translation',
             icon: const Icon(PhosphorIcons.textAaBold, size: 21),
             color: HubColors.textPrimary(isDark),
-            onPressed: () => _showFontSizeSheet(context, ref, isDark),
+            onPressed: () => showDuaReadingPreferencesSheet(context, isDark),
           ),
-
-          // Favorite toggle
           IconButton(
-            tooltip: isFavorite ? 'Remove from Saved' : 'Save Dua',
-            icon: Icon(
-              isFavorite
-                  ? PhosphorIcons.bookmarkSimpleFill
-                  : PhosphorIcons.bookmarkSimple,
-              size: 21,
-              color: isFavorite
-                  ? HubColors.sagePrimary
-                  : HubColors.textPrimary(isDark),
+            tooltip: isFavorite
+                ? (isUrdu ? 'محفوظ سے ہٹائیں' : 'Remove from Saved')
+                : (isUrdu ? 'محفوظ کریں' : 'Save Dua'),
+            icon: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              switchInCurve: Curves.easeOutBack,
+              transitionBuilder: (child, anim) => ScaleTransition(
+                scale: anim,
+                child: FadeTransition(opacity: anim, child: child),
+              ),
+              child: Icon(
+                isFavorite
+                    ? PhosphorIcons.bookmarkSimpleFill
+                    : PhosphorIcons.bookmarkSimple,
+                key: ValueKey<bool>(isFavorite),
+                size: 21,
+                color: isFavorite
+                    ? HubColors.goldIcon(isDark)
+                    : HubColors.textPrimary(isDark),
+              ),
             ),
             onPressed: () {
-              HapticFeedback.lightImpact();
-              ref.read(favoriteDuaIdsProvider.notifier).toggleFavorite(dua.id);
+              HapticFeedback.selectionClick();
+              ref
+                  .read(favoriteDuaIdsProvider.notifier)
+                  .toggleFavorite(current.id);
             },
           ),
-
-          // Share
           IconButton(
-            tooltip: 'Share Dua',
+            tooltip: isUrdu ? 'شیئر کریں' : 'Share Dua',
             icon: const Icon(PhosphorIcons.shareNetworkBold, size: 21),
             color: HubColors.textPrimary(isDark),
-            onPressed: () => _shareDua(context, dua),
+            onPressed: () => _shareDua(context, current, translationMode),
           ),
           const SizedBox(width: 4),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      body: Column(
         children: [
-          // 0. Full Crisp Dua Title Header (never squished in AppBar)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12, left: 2, right: 2),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  dua.titleEn,
-                  style: TextStyle(
-                    fontFamily: 'Urbanist',
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: HubColors.textPrimary(isDark),
-                    height: 1.25,
-                  ),
+          if (hasPager)
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: progress),
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              builder: (_, value, _) => LinearProgressIndicator(
+                value: value,
+                minHeight: 2.0,
+                backgroundColor: HubColors.borderSubtle(isDark),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  HubColors.goldIcon(isDark),
                 ),
-                if (dua.titleUr.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Directionality(
-                    textDirection: TextDirection.rtl,
-                    child: Text(
-                      dua.titleUr,
-                      textAlign: isUrdu ? TextAlign.right : TextAlign.left,
-                      style: const TextStyle(
-                        fontFamily: 'Noto Nastaliq Urdu',
-                        fontSize: 15.5,
-                        color: HubColors.sagePrimary,
-                        height: 1.65,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
+              ),
             ),
-          ),
-
-          // 1. Arabic Calligraphy Card
-          HubCard(
-            padding: const EdgeInsets.all(HubSpacing.xlCompact),
-            borderRadius: HubSpacing.radiusHero,
-            backgroundColor: isDark
-                ? HubColors.darkSurface
-                : const Color(0xFFFCFDFD),
-            borderColor: isDark
-                ? HubColors.darkBorderSubtle
-                : HubColors.sagePrimary.withValues(alpha: 0.15),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Top micro actions: Copy Arabic
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: HubTouchFeedback(
-                    onTap: () {
-                      Clipboard.setData(ClipboardData(text: dua.arabicText));
-                      showHubToast(context, 'Arabic text copied');
+          Expanded(
+            child: hasPager
+                ? PageView.builder(
+                    key: const ValueKey('dua_detail_pages'),
+                    controller: _pageController,
+                    physics: kHubScrollPhysics,
+                    itemCount: items.length,
+                    onPageChanged: (index) {
+                      HapticFeedback.selectionClick();
+                      setState(() {
+                        _lastDirection = index >= _index ? 1 : -1;
+                        _index = index;
+                      });
                     },
-                    borderRadius: BorderRadius.circular(8),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: HubColors.surfaceElevated(isDark),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            PhosphorIcons.copyBold,
-                            size: 13,
-                            color: HubColors.textMuted(isDark),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Copy',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: HubColors.textMuted(isDark),
+                    itemBuilder: (context, index) {
+                      final controller = _pageController!;
+                      final pageBody = _DuaDetailBody(
+                        key: ValueKey<String>(items[index].id),
+                        dua: items[index],
+                        isDark: isDark,
+                        isUrdu: isUrdu,
+                        arabicFontSize: arabicFontSize,
+                        translationMode: translationMode,
+                        showTransliteration: showTransliteration,
+                      );
+                      return AnimatedBuilder(
+                        animation: controller,
+                        child: pageBody,
+                        builder: (context, child) {
+                          final page =
+                              controller.hasClients &&
+                                  controller.position.haveDimensions
+                              ? (controller.page ?? _index.toDouble())
+                              : _index.toDouble();
+                          final absDelta = (index - page).abs().clamp(0.0, 1.0);
+                          final scale = 1.0 - (absDelta * 0.055);
+                          final opacity = (1.0 - (absDelta * 0.42)).clamp(
+                            0.55,
+                            1.0,
+                          );
+                          return Opacity(
+                            opacity: opacity,
+                            child: Transform.scale(
+                              scale: scale,
+                              child: child,
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
+                          );
+                        },
+                      );
+                    },
+                  )
+                : _DuaDetailBody(
+                    key: ValueKey<String>(current.id),
+                    dua: current,
+                    isDark: isDark,
+                    isUrdu: isUrdu,
+                    arabicFontSize: arabicFontSize,
+                    translationMode: translationMode,
+                    showTransliteration: showTransliteration,
                   ),
-                ),
-
-                const SizedBox(height: 16),
-
-                // Authentic Calligraphy
-                Hero(
-                  tag: 'dua-arabic-${dua.id}',
-                  child: Material(
-                    color: Colors.transparent,
-                    child: Directionality(
-                      textDirection: TextDirection.rtl,
-                      child: Text(
-                        dua.cleanArabicText,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontFamily: arabicFontFamily,
-                          fontSize: arabicFontSize,
-                          height: 2.2,
-                          color: isDark
-                              ? HubColors.darkTextPrimary
-                              : const Color(0xFF064E3B),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
           ),
-
-          // 3. Urdu Translation Section
-          if (dua.urduTranslation.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _SectionContainer(
-              title: 'اردو ترجمہ',
-              titleFontFamily: 'Noto Nastaliq Urdu',
-              isTitleRtl: true,
-              isDark: isDark,
-              child: Directionality(
-                textDirection: TextDirection.rtl,
-                child: Text(
-                  dua.urduTranslation,
-                  style: TextStyle(
-                    fontFamily: 'Noto Nastaliq Urdu',
-                    fontSize: 17.5,
-                    height: 2.05,
-                    color: HubColors.textPrimary(isDark),
-                  ),
-                ),
-              ),
-            ),
-          ],
-
-          // 4. English Translation Section
-          if (dua.englishTranslation.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _SectionContainer(
-              title: 'English Translation',
-              isDark: isDark,
-              child: Text(
-                dua.englishTranslation,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.5,
-                  color: HubColors.textPrimary(isDark),
-                ),
-              ),
-            ),
-          ],
-
-          // 6. Virtues & Context Section ("فضائل و برکات")
-          if ((dua.virtueEn != null && dua.virtueEn!.isNotEmpty) ||
-              (dua.virtueUr != null && dua.virtueUr!.isNotEmpty)) ...[
-            const SizedBox(height: 14),
-            HubCard(
-              padding: const EdgeInsets.all(16),
-              borderRadius: 18,
-              backgroundColor: isDark
-                  ? HubColors.darkSurface
-                  : const Color(0xFFECFDF5),
-              borderColor: HubColors.sagePrimary.withValues(alpha: 0.25),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: HubColors.sagePrimary.withValues(alpha: 0.12),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          PhosphorIcons.sparkleFill,
-                          size: 16,
-                          color: HubColors.sagePrimary,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        isUrdu ? 'فضیلت و فوائد' : 'Virtues & Significance',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: HubColors.sagePrimary,
-                          fontFamily:
-                              isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  if (dua.virtueUr != null && dua.virtueUr!.isNotEmpty)
-                    Directionality(
-                      textDirection: TextDirection.rtl,
-                      child: Text(
-                        dua.virtueUr!,
-                        style: TextStyle(
-                          fontFamily: 'Noto Nastaliq Urdu',
-                          fontSize: 15.5,
-                          height: 1.95,
-                          color: isDark
-                              ? HubColors.darkTextPrimary
-                              : const Color(0xFF064E3B),
-                        ),
-                      ),
-                    ),
-                  if (dua.virtueEn != null && dua.virtueEn!.isNotEmpty) ...[
-                    if (dua.virtueUr != null && dua.virtueUr!.isNotEmpty)
-                      const SizedBox(height: 6),
-                    Text(
-                      dua.virtueEn!,
-                      style: TextStyle(
-                        fontSize: 13,
-                        height: 1.45,
-                        color: isDark
-                            ? HubColors.darkTextSecondary
-                            : const Color(0xFF047857),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-
-          // 7. Hadith Reference Card
-          if (dua.reference != null && dua.reference!.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: HubColors.surfaceElevated(isDark),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    PhosphorIcons.bookBookmarkBold,
-                    size: 16,
-                    color: HubColors.textMuted(isDark),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Reference: ${dua.reference!}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: HubColors.textSecondary(isDark),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-
-          const SizedBox(height: 24),
-
-          // 8. Bottom Action Bar (Full Copy & Share)
-          Row(
-            children: [
-              Expanded(
-                child: HubTouchFeedback(
-                  onTap: () {
-                    _copyFullDua(context, dua);
-                  },
-                  borderRadius: BorderRadius.circular(16),
-                  child: Container(
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: HubColors.surfaceElevated(isDark),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: HubColors.borderSubtle(isDark),
-                      ),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            PhosphorIcons.copyBold,
-                            size: 18,
-                            color: HubColors.textPrimary(isDark),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Copy Full Dua',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: HubColors.textPrimary(isDark),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: HubTouchFeedback(
-                  onTap: () => _shareDua(context, dua),
-                  borderRadius: BorderRadius.circular(16),
-                  child: Container(
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: HubColors.sagePrimary,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: HubColors.sagePrimary.withValues(alpha: 0.28),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    child: const FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            PhosphorIcons.shareNetworkBold,
-                            size: 18,
-                            color: Colors.white,
-                          ),
-                          SizedBox(width: 8),
-                          Text(
-                            'Share Dua',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+          DuaRecitationBar(
+            dua: current,
+            isDark: isDark,
+            isUrdu: isUrdu,
+            hasPager: hasPager,
+            canGoPrev: _index > 0,
+            canGoNext: _index < items.length - 1,
+            onPrev: () => _goToPage(_index - 1),
+            onNext: () => _goToPage(_index + 1),
           ),
-
-          const SizedBox(height: 32),
         ],
-      ),
-    );
-  }
-
-  void _showFontSizeSheet(BuildContext context, WidgetRef ref, bool isDark) {
-    HubBottomSheet.show<void>(
-      context: context,
-      title: 'Arabic Font Size',
-      subtitle: 'Adjust Arabic script size for optimal readability',
-      child: Consumer(
-        builder: (context, ref, _) {
-          final currentSize = ref.watch(duaArabicFontSizeProvider);
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(
-              HubSpacing.lg,
-              HubSpacing.xlCompact,
-              HubSpacing.lg,
-              HubSpacing.xl,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IconButton.filledTonal(
-                  onPressed: () {
-                    ref
-                        .read(duaArabicFontSizeProvider.notifier)
-                        .decrease();
-                  },
-                  icon: const Icon(PhosphorIcons.minusBold),
-                ),
-                const SizedBox(width: HubSpacing.xl),
-                Text(
-                  '${currentSize.toInt()} pt',
-                  style: const TextStyle(
-                    fontFamily: 'Urbanist',
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: HubColors.sagePrimary,
-                  ),
-                ),
-                const SizedBox(width: HubSpacing.xl),
-                IconButton.filledTonal(
-                  onPressed: () {
-                    ref
-                        .read(duaArabicFontSizeProvider.notifier)
-                        .increase();
-                  },
-                  icon: const Icon(PhosphorIcons.plusBold),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  void _copyFullDua(BuildContext context, DuaItem item) {
-    final buffer = StringBuffer();
-    buffer.writeln(item.titleEn);
-    if (item.titleUr.isNotEmpty) buffer.writeln(item.titleUr);
-    buffer.writeln();
-    buffer.writeln(item.cleanArabicText);
-    buffer.writeln();
-    if (item.transliteration.isNotEmpty) {
-      buffer.writeln(item.transliteration);
-      buffer.writeln();
-    }
-    if (item.englishTranslation.isNotEmpty) {
-      buffer.writeln('English: ${item.englishTranslation}');
-    }
-    if (item.urduTranslation.isNotEmpty) {
-      buffer.writeln('Urdu: ${item.urduTranslation}');
-    }
-    if (item.reference != null && item.reference!.isNotEmpty) {
-      buffer.writeln();
-      buffer.writeln('Source: ${item.reference!}');
-    }
-    buffer.writeln();
-    buffer.writeln('Muslim Hub · ${AppBranding.playStoreUrl}');
-
-    Clipboard.setData(ClipboardData(text: buffer.toString()));
-    showHubToast(context, 'Full Dua copied to clipboard');
-  }
-
-  void _shareDua(BuildContext context, DuaItem item) {
-    final buffer = StringBuffer();
-    buffer.writeln('*${item.titleEn}*');
-    if (item.titleUr.isNotEmpty) buffer.writeln(item.titleUr);
-    buffer.writeln();
-    buffer.writeln(item.cleanArabicText);
-    buffer.writeln();
-    if (item.transliteration.isNotEmpty) {
-      buffer.writeln('_${item.transliteration}_');
-      buffer.writeln();
-    }
-    if (item.englishTranslation.isNotEmpty) {
-      buffer.writeln(item.englishTranslation);
-    }
-    if (item.urduTranslation.isNotEmpty) {
-      if (item.englishTranslation.isNotEmpty) buffer.writeln();
-      buffer.writeln(item.urduTranslation);
-    }
-    if (item.reference != null && item.reference!.isNotEmpty) {
-      buffer.writeln();
-      buffer.writeln('Reference: ${item.reference!}');
-    }
-    if (item.recommendedCount > 1) {
-      buffer.writeln('Recommended: ${item.recommendedCount}x');
-    }
-    buffer.writeln();
-    buffer.writeln('Read more authentic Duas & Azkar on ${AppBranding.appName}:');
-    buffer.write(AppBranding.playStoreUrl);
-
-    SharePlus.instance.share(
-      ShareParams(
-        text: buffer.toString(),
-        subject: item.titleEn,
       ),
     );
   }
 }
 
-class _SectionContainer extends StatelessWidget {
-  final String title;
-  final String? titleFontFamily;
-  final bool isTitleRtl;
-  final Widget child;
+class _DuaDetailBody extends StatelessWidget {
+  final DuaItem dua;
   final bool isDark;
+  final bool isUrdu;
+  final double arabicFontSize;
+  final DuaTranslationMode translationMode;
+  final bool showTransliteration;
 
-  const _SectionContainer({
-    required this.title,
-    this.titleFontFamily,
-    this.isTitleRtl = false,
-    required this.child,
+  const _DuaDetailBody({
+    super.key,
+    required this.dua,
     required this.isDark,
+    required this.isUrdu,
+    required this.arabicFontSize,
+    required this.translationMode,
+    required this.showTransliteration,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: isDark ? HubColors.darkSurface : HubColors.lightSurface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isDark
-              ? HubColors.darkBorderSubtle
-              : HubColors.sagePrimary.withValues(alpha: 0.12),
-          width: 0.9,
+    final accent = HubColors.goldIcon(isDark);
+
+    final showEnglish = switch (translationMode) {
+      DuaTranslationMode.auto => !isUrdu,
+      DuaTranslationMode.english => true,
+      DuaTranslationMode.urdu => false,
+      DuaTranslationMode.both => true,
+    };
+    final showUrdu = switch (translationMode) {
+      DuaTranslationMode.auto => isUrdu,
+      DuaTranslationMode.english => false,
+      DuaTranslationMode.urdu => true,
+      DuaTranslationMode.both => true,
+    };
+
+    final hasVirtue = (isUrdu && (dua.virtueUr?.isNotEmpty ?? false)) ||
+        (!isUrdu && (dua.virtueEn?.isNotEmpty ?? false));
+    final hasRef = dua.reference != null && dua.reference!.trim().isNotEmpty;
+
+    return ListView(
+      physics: kHubScrollPhysics,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: isUrdu && dua.titleUr.isNotEmpty
+              ? Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: Text(
+                    dua.titleUr,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontFamily: urduFontFamily,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: HubColors.textPrimary(isDark),
+                      height: 1.45,
+                    ),
+                  ),
+                )
+              : Text(
+                  dua.titleEn,
+                  style: TextStyle(
+                    fontFamily: 'Urbanist',
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: HubColors.textPrimary(isDark),
+                    height: 1.25,
+                    letterSpacing: -0.2,
+                  ),
+                ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Directionality(
-            textDirection: isTitleRtl ? TextDirection.rtl : TextDirection.ltr,
-            child: Text(
-              title,
-              style: TextStyle(
-                fontSize: isTitleRtl ? 14 : 12.5,
-                fontWeight: FontWeight.w700,
-                color: HubColors.sagePrimary,
-                fontFamily: titleFontFamily ?? 'Urbanist',
-                letterSpacing: isTitleRtl ? 0 : 0.3,
-                height: isTitleRtl ? 1.6 : 1.2,
-              ),
+
+        const SizedBox(height: 14),
+
+        DuaManuscriptCard(
+          dua: dua,
+          isDark: isDark,
+          isUrdu: isUrdu,
+          arabicFontSize: arabicFontSize,
+        ),
+
+        if (showTransliteration && dua.transliteration.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isUrdu ? 'تلفظ' : 'Pronunciation',
+                  style: TextStyle(
+                    fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  dua.transliteration,
+                  style: TextStyle(
+                    fontFamily: 'Urbanist',
+                    fontSize: 14,
+                    fontStyle: FontStyle.italic,
+                    height: 1.5,
+                    color: HubColors.textSecondary(isDark),
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
-          child,
         ],
-      ),
+
+        if (showEnglish && dua.englishTranslation.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  translationMode == DuaTranslationMode.both
+                      ? 'English Translation'
+                      : 'Translation',
+                  style: TextStyle(
+                    fontFamily: 'Urbanist',
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  dua.englishTranslation,
+                  style: TextStyle(
+                    fontFamily: 'Urbanist',
+                    fontSize: 15,
+                    height: 1.6,
+                    color: HubColors.textPrimary(isDark),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+
+        if (showUrdu && dua.urduTranslation.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: Text(
+                    'اردو ترجمہ',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontFamily: urduFontFamily,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: accent,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Directionality(
+                  textDirection: TextDirection.rtl,
+                  child: Text(
+                    dua.urduTranslation,
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontFamily: urduFontFamily,
+                      fontSize: 17.5,
+                      height: 1.9,
+                      color: HubColors.textPrimary(isDark),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+
+        if (hasVirtue || hasRef) ...[
+          const SizedBox(height: 20),
+          HubEditorialCard(
+            tone: HubEditorialTone.parchment,
+            padding: const EdgeInsets.all(16),
+            borderRadius: 18,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (hasVirtue) ...[
+                  Row(
+                    children: [
+                      Icon(
+                        PhosphorIcons.bookOpenText,
+                        size: 16,
+                        color: HubColors.goldIcon(isDark),
+                      ),
+                      const SizedBox(width: 7),
+                      Text(
+                        isUrdu ? 'فضیلت و فوائد' : 'Virtues & Significance',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: HubColors.goldIcon(isDark),
+                          fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (isUrdu && (dua.virtueUr?.isNotEmpty ?? false))
+                    Directionality(
+                      textDirection: TextDirection.rtl,
+                      child: Text(
+                        dua.virtueUr!,
+                        style: TextStyle(
+                          fontFamily: urduFontFamily,
+                          fontSize: 15.5,
+                          height: 1.85,
+                          color: HubColors.textPrimary(isDark),
+                        ),
+                      ),
+                    )
+                  else if (!isUrdu && (dua.virtueEn?.isNotEmpty ?? false))
+                    Text(
+                      dua.virtueEn!,
+                      style: TextStyle(
+                        fontFamily: 'Urbanist',
+                        fontSize: 13.5,
+                        height: 1.55,
+                        color: HubColors.textSecondary(isDark),
+                      ),
+                    ),
+                ],
+                if (hasVirtue && hasRef) ...[
+                  const SizedBox(height: 12),
+                  Divider(
+                    height: 1,
+                    color: HubDesignTokens.parchmentBorder(isDark),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (hasRef)
+                  Row(
+                    children: [
+                      Icon(
+                        PhosphorIcons.bookBookmark,
+                        size: 15,
+                        color: HubColors.textMuted(isDark),
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          dua.reference!,
+                          style: TextStyle(
+                            fontFamily: 'Urbanist',
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: HubColors.textMuted(isDark),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
+}
+
+void _shareDua(
+  BuildContext context,
+  DuaItem dua,
+  DuaTranslationMode mode,
+) {
+  final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
+  final buffer = StringBuffer();
+  buffer.writeln(isUrdu && dua.titleUr.isNotEmpty ? dua.titleUr : dua.titleEn);
+  buffer.writeln();
+  buffer.writeln(dua.cleanArabicText);
+
+  final includeEn =
+      mode == DuaTranslationMode.english ||
+      mode == DuaTranslationMode.both ||
+      (mode == DuaTranslationMode.auto && !isUrdu);
+  final includeUr =
+      mode == DuaTranslationMode.urdu ||
+      mode == DuaTranslationMode.both ||
+      (mode == DuaTranslationMode.auto && isUrdu);
+
+  if (includeEn && dua.englishTranslation.isNotEmpty) {
+    buffer.writeln();
+    buffer.writeln(dua.englishTranslation);
+  }
+  if (includeUr && dua.urduTranslation.isNotEmpty) {
+    buffer.writeln();
+    buffer.writeln(dua.urduTranslation);
+  }
+  if (dua.reference != null && dua.reference!.isNotEmpty) {
+    buffer.writeln();
+    buffer.writeln(dua.reference);
+  }
+  buffer.writeln();
+  buffer.writeln('— ${AppBranding.appName}');
+
+  SharePlus.instance.share(ShareParams(text: buffer.toString().trim()));
 }

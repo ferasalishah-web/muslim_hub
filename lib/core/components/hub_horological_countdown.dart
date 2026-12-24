@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:muslim_hub/core/typography/localized_font.dart';
+import 'package:muslim_hub/core/typography/runtime_clock_font_loader.dart';
 
 /// Reusable precision horological countdown with per-digit mechanical drum-roll
 /// transitions, fade-masked vertical clip slots, and a rhythmic breathing separator.
@@ -61,7 +62,7 @@ class HubHorologicalCountdown extends StatelessWidget {
           if (showHours) ...[
             _DigitPairColumn(
               digits: hStr,
-              caption: isUrdu ? 'گھنٹے' : 'HR',
+              caption: isUrdu ? 'گھنٹے' : 'Hr',
               fontSize: effectiveSize,
               captionSize: isUrdu ? effectiveUrduCaptionSize : captionSize,
               digitColor: digitColor,
@@ -79,7 +80,7 @@ class HubHorologicalCountdown extends StatelessWidget {
           ],
           _DigitPairColumn(
             digits: mStr,
-            caption: isUrdu ? 'منٹ' : 'MIN',
+            caption: isUrdu ? 'منٹ' : 'Min',
             fontSize: effectiveSize,
             captionSize: isUrdu ? effectiveUrduCaptionSize : captionSize,
             digitColor: isUrgent ? accentColor : digitColor,
@@ -96,7 +97,7 @@ class HubHorologicalCountdown extends StatelessWidget {
           ),
           _DigitPairColumn(
             digits: sStr,
-            caption: isUrdu ? 'سیکنڈ' : 'SEC',
+            caption: isUrdu ? 'سیکنڈ' : 'Sec',
             fontSize: effectiveSize,
             captionSize: isUrdu ? effectiveUrduCaptionSize : captionSize,
             digitColor: isUrgent
@@ -184,81 +185,77 @@ class _TumblerDigitCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = TextStyle(
-      fontFamily: 'Urbanist',
-      fontSize: fontSize,
-      fontWeight: FontWeight.w800,
-      letterSpacing: fontSize > 30 ? -1.4 : -0.6,
-      height: 1.02,
-      color: color,
-      fontFeatures: const [FontFeature.tabularFigures()],
-      shadows: isDark && fontSize > 28
-          ? [
-              Shadow(
-                color: Colors.black.withValues(alpha: 0.36),
-                blurRadius: 12,
-                offset: const Offset(0, 3),
-              ),
-            ]
-          : null,
-    );
+    return ValueListenableBuilder<bool>(
+      valueListenable: RuntimeClockFontLoader.isLoaded,
+      builder: (context, outfitReady, _) {
+        final style = TextStyle(
+          fontFamily: outfitReady ? RuntimeClockFontLoader.family : 'Urbanist',
+          fontSize: fontSize,
+          fontWeight: FontWeight.w800,
+          fontVariations: outfitReady
+              ? const [FontVariation('wght', 800)]
+              : null,
+          letterSpacing: fontSize > 30 ? -1.0 : -0.4,
+          height: 1.05,
+          color: color,
+          fontFeatures: const [FontFeature.tabularFigures()],
+          shadows: isDark && fontSize > 28
+              ? [
+                  Shadow(
+                    color: Colors.black.withValues(alpha: 0.36),
+                    blurRadius: 12,
+                    offset: const Offset(0, 3),
+                  ),
+                ]
+              : null,
+        );
 
-    return ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (bounds) => const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Colors.transparent,
-          Colors.white,
-          Colors.white,
-          Colors.transparent,
-        ],
-        stops: [0.0, 0.14, 0.86, 1.0],
-      ).createShader(bounds),
-      child: ClipRect(
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 280),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          layoutBuilder: (currentChild, previousChildren) => Stack(
-            alignment: Alignment.center,
-            children: [...previousChildren, ?currentChild],
-          ),
-          transitionBuilder: (child, animation) {
-            final isIncoming = child.key == ValueKey<String>(char);
-            final slideTween = isIncoming
-                ? Tween<Offset>(
-                    begin: const Offset(0, 0.78),
-                    end: Offset.zero,
-                  )
-                : Tween<Offset>(
-                    begin: const Offset(0, -0.78),
-                    end: Offset.zero,
-                  );
-            final opacityAnim = CurvedAnimation(
-              parent: animation,
-              curve: const Interval(0.18, 1.0, curve: Curves.easeOut),
-            );
-            return FadeTransition(
-              opacity: opacityAnim,
-              child: SlideTransition(
-                position: slideTween.animate(animation),
-                child: child,
+        return ClipRect(
+          child: SizedBox(
+            height: fontSize * 1.24,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 240),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              layoutBuilder: (currentChild, previousChildren) => Stack(
+                alignment: Alignment.center,
+                children: [...previousChildren, ?currentChild],
               ),
-            );
-          },
-          child: Padding(
-            key: ValueKey<String>(char),
-            padding: EdgeInsets.symmetric(vertical: fontSize > 30 ? 4.5 : 3.5),
-            child: Text(
-              char,
-              textAlign: TextAlign.center,
-              style: style,
+              transitionBuilder: (child, animation) {
+                final isIncoming = child.key == ValueKey<String>(char);
+                final slideTween = isIncoming
+                    ? Tween<Offset>(
+                        begin: const Offset(0, 0.42),
+                        end: Offset.zero,
+                      )
+                    : Tween<Offset>(
+                        begin: const Offset(0, -0.42),
+                        end: Offset.zero,
+                      );
+                final opacityAnim = CurvedAnimation(
+                  parent: animation,
+                  curve: const Interval(0.30, 1.0, curve: Curves.easeOut),
+                );
+                return FadeTransition(
+                  opacity: opacityAnim,
+                  child: SlideTransition(
+                    position: slideTween.animate(animation),
+                    child: child,
+                  ),
+                );
+              },
+              child: Center(
+                key: ValueKey<String>(char),
+                child: Text(
+                  char,
+                  textAlign: TextAlign.center,
+                  style: style,
+                ),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

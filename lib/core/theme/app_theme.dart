@@ -19,7 +19,6 @@ const _brandBlueDark = Color(0xff041c32); // Background
 const _brandBlueMedium = Color(0xff04293a); // Surface / Container
 const _brandBlueLight = Color(0xff064663); // Primary
 const _brandLime = Colors.limeAccent; // Accent / Text
-const _brandWhite = Color(0xffffffff);
 
 // Emerald Green
 const _brandGreenDark = Color(0xff011c11);
@@ -114,46 +113,41 @@ class AppTheme {
     String? languageCode,
     Brightness brightness = Brightness.dark,
   }) {
-    final option =
-        availableOptions.elementAtOrNull(index) ?? availableOptions[0];
     final isLight = brightness == Brightness.light;
     final colorScheme = isLight
         ? ColorScheme.fromSeed(
-            seedColor: const Color(0xFF047857),
+            seedColor: const Color(0xFF9A762A),
             brightness: Brightness.light,
           ).copyWith(
-            primary: const Color(0xFF047857),
+            primary: const Color(0xFF1C1A17),
             onPrimary: Colors.white,
-            secondary: const Color(0xFF065F46),
+            secondary: const Color(0xFF9A762A),
             onSecondary: Colors.white,
             surface: const Color(0xFFFFFFFF),
-            onSurface: const Color(0xFF0D251F),
-            primaryContainer: const Color(0xFFE8F5E9),
-            onPrimaryContainer: const Color(0xFF065F46),
+            onSurface: const Color(0xFF181715),
+            primaryContainer: const Color(0xFFF3EDE2),
+            onPrimaryContainer: const Color(0xFF181715),
           )
         : ColorScheme.fromSeed(
-            seedColor: option.seedColor,
+            seedColor: const Color(0xFFC5A059),
             brightness: Brightness.dark,
-            primary: option.primaryOverride,
-            onPrimary: option.onPrimaryOverride,
-            secondary: option.secondaryOverride,
-            onSecondary: _brandWhite,
-            surface: option.surfaceOverride,
-            onSurface: option.onSurfaceOverride,
+            primary: const Color(0xFFE2C67E),
+            onPrimary: const Color(0xFF161513),
+            secondary: const Color(0xFFC5A059),
+            onSecondary: const Color(0xFF161513),
+            surface: const Color(0xFF0D0D0C),
+            onSurface: const Color(0xFFF4F1EA),
           );
 
     final effectiveTextColor = isLight
         ? colorScheme.onSurface
-        : option.onSurfaceOverride ?? colorScheme.onSurface;
+        : const Color(0xFFF4F1EA);
     final effectiveBackgroundColor = isLight
-        ? const Color(0xFFF8FAF8)
-        : option.surfaceOverride ?? colorScheme.surface;
+        ? const Color(0xFFF7F5F0)
+        : const Color(0xFF0D0D0C);
     final effectivePrimaryContainer = isLight
         ? const Color(0xFFFFFFFF)
-        : option.primaryContainerOverride ??
-              (option.primaryOverride != null
-                  ? option.primaryOverride!.withValues(alpha: 0.8)
-                  : colorScheme.primaryContainer);
+        : const Color(0xFF161513);
 
     // Create the HubTheme extension
     final hubTheme = HubTheme(

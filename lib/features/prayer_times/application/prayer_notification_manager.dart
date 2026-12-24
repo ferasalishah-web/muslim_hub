@@ -92,13 +92,22 @@ class PrayerNotificationManager with WidgetsBindingObserver {
       next,
     ) {
       if (_isDisposed || !_ref.mounted) return;
-      final ongoingChanged =
+      final timingOrDisplayChanged =
           previous?.showOngoingPrayerNotification !=
               next.showOngoingPrayerNotification ||
-          previous?.timeFormat != next.timeFormat;
+          previous?.timeFormat != next.timeFormat ||
+          previous?.prayerCalcMethod != next.prayerCalcMethod ||
+          previous?.asrCalculationMethod != next.asrCalculationMethod ||
+          previous?.highLatitudeAdjustment != next.highLatitudeAdjustment ||
+          previous?.fajrOffset != next.fajrOffset ||
+          previous?.sunriseOffset != next.sunriseOffset ||
+          previous?.dhuhrOffset != next.dhuhrOffset ||
+          previous?.asrOffset != next.asrOffset ||
+          previous?.maghribOffset != next.maghribOffset ||
+          previous?.ishaOffset != next.ishaOffset;
       scheduleNotifications(force: true).then((_) {
-        if (!_isDisposed && _ref.mounted && ongoingChanged) {
-          // Run after native sync so NativePrayerConfigStore already holds updated toggle.
+        if (!_isDisposed && _ref.mounted && timingOrDisplayChanged) {
+          // Run after native sync so NativePrayerConfigStore already holds updated settings.
           _ref.read(foregroundPrayerServiceProvider).update();
         }
       });
@@ -115,6 +124,17 @@ class PrayerNotificationManager with WidgetsBindingObserver {
   }
 
   Future<void> _init() async {
+    await Future<void>.delayed(Duration.zero);
+    if (_isDisposed || !_ref.mounted) return;
+    final loc = _ref.read(userLocationNotifierProvider);
+    if (loc != null) {
+      _ref
+          .read(prayerTimesSettingsNotifierProvider.notifier)
+          .syncCountryDefaultsIfNeeded(
+            country: loc.country,
+            countryCode: loc.countryCode,
+          );
+    }
     final notificationService = _ref.read(notificationServiceProvider);
     await notificationService.init();
     if (_isDisposed || !_ref.mounted) return;
@@ -127,16 +147,24 @@ class PrayerNotificationManager with WidgetsBindingObserver {
 
   /// Checks if location change is significant enough to reschedule notifications
   void _handleLocationChange(UserLocation? previous, UserLocation next) {
+    _ref
+        .read(prayerTimesSettingsNotifierProvider.notifier)
+        .syncCountryDefaultsIfNeeded(
+          country: next.country,
+          countryCode: next.countryCode,
+        );
     if (previous == null) {
       _logNotif('[Notif] 📍 First location set — scheduling notifications');
       scheduleNotifications(force: true);
       return;
     }
 
+    final labelChanged =
+        previous.city != next.city || previous.country != next.country;
     final distance = _calculateDistance(previous, next);
-    if (distance >= _significantLocationChangeKm) {
+    if (labelChanged || distance >= _significantLocationChangeKm) {
       _logNotif(
-        '[Notif] 📍 Significant location change: ${distance.toStringAsFixed(2)}km — rescheduling',
+        '[Notif] 📍 Location updated (${distance.toStringAsFixed(2)}km) — rescheduling',
       );
       scheduleNotifications(force: true);
     } else {
@@ -196,6 +224,14 @@ class PrayerNotificationManager with WidgetsBindingObserver {
         'notificationTiming': settings.notificationTiming.name,
         'language': appSettings.language.name,
         'hijriCorrection': appSettings.hijriCorrection.index,
+        'offsets': [
+          settings.fajrOffset,
+          settings.sunriseOffset,
+          settings.dhuhrOffset,
+          settings.asrOffset,
+          settings.maghribOffset,
+          settings.ishaOffset,
+        ],
         'enabled': {
           for (final entry in settings.notificationSettings.entries)
             entry.key.name: entry.value,
@@ -396,6 +432,12 @@ class PrayerNotificationManager with WidgetsBindingObserver {
       is24Hour: settings.timeFormat == TimeFormatOption.twentyFourHour,
       showOngoingNotification: settings.showOngoingPrayerNotification,
       rules: rules,
+      fajrOffset: settings.fajrOffset,
+      sunriseOffset: settings.sunriseOffset,
+      dhuhrOffset: settings.dhuhrOffset,
+      asrOffset: settings.asrOffset,
+      maghribOffset: settings.maghribOffset,
+      ishaOffset: settings.ishaOffset,
     );
   }
 
@@ -676,6 +718,14 @@ class PrayerNotificationManager with WidgetsBindingObserver {
     );
     params.highLatitudeRule = highLatitudeRuleFor(
       settings.highLatitudeAdjustment,
+    );
+    params.adjustments = PrayerAdjustments(
+      fajr: settings.fajrOffset,
+      sunrise: settings.sunriseOffset,
+      dhuhr: settings.dhuhrOffset,
+      asr: settings.asrOffset,
+      maghrib: settings.maghribOffset,
+      isha: settings.ishaOffset,
     );
 
     return PrayerTimes(

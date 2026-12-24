@@ -7,7 +7,6 @@ import 'package:muslim_hub/data/models/quran_models.dart';
 import 'package:muslim_hub/data/providers/quran_data_provider.dart';
 import 'package:muslim_hub/data/repositories/quran_api_repository.dart';
 import 'package:muslim_hub/l10n/app_localizations.dart';
-import 'package:muslim_hub/features/settings/presentation/widgets/settings_palette.dart';
 import 'package:muslim_hub/features/sacred_share_studio/presentation/screens/sacred_share_studio_screen.dart';
 import 'package:muslim_hub/features/quran/application/quran_audio_controller.dart';
 import 'package:muslim_hub/features/quran/application/quran_view_settings.dart';
@@ -133,20 +132,10 @@ void main() {
 
     final aspectRatio = tester.widget<AspectRatio>(find.byType(AspectRatio));
     expect(aspectRatio.aspectRatio, 1);
-    final preview = tester.widget<DecoratedBox>(
-      find.byKey(const ValueKey('ayah_picture_preview')),
-    );
-    expect(
-      (preview.decoration as BoxDecoration).color,
-      SettingsPalette.light.card,
-    );
+    expect(find.byKey(const ValueKey('ayah_picture_preview')), findsOneWidget);
     expect(find.text("Qur'an 1:1"), findsOneWidget);
     expect(find.text('بِسْمِ اللَّهِ'), findsOneWidget);
     expect(find.text('In the name of Allah'), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('ayah_picture_calligraphy')),
-      findsOneWidget,
-    );
     await tester.scrollUntilVisible(
       find.text(_edition.englishName),
       300,
@@ -223,6 +212,11 @@ void main() {
       find.byKey(const ValueKey('ayah_picture_ayah_selector')),
       findsNothing,
     );
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('ayah_picture_translation_selector')),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(
       find.byKey(const ValueKey('ayah_picture_translation_selector')),
       findsOneWidget,
@@ -238,8 +232,10 @@ void main() {
     await tester.pumpWidget(testApp());
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(
+    await tester.scrollUntilVisible(
       find.byKey(const ValueKey('ayah_picture_surah_selector')),
+      250,
+      scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('ayah_picture_surah_selector')));

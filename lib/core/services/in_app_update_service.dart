@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:flutter/material.dart';
 import 'package:in_app_update/in_app_update.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
@@ -97,7 +98,7 @@ class InAppUpdateService {
                   Text(
                     isUrdu ? 'نئی اپ ڈیٹ تیار ہے' : 'Update Downloaded',
                     style: TextStyle(
-                      fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+                      fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                       height: isUrdu ? 1.55 : 1.25,
@@ -109,7 +110,7 @@ class InAppUpdateService {
                         ? 'تازہ ترین ورژن لاگو کرنے کے لیے ری اسٹارٹ کریں'
                         : 'Restart now to apply the latest version.',
                     style: TextStyle(
-                      fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+                      fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
                       fontSize: 12,
                       height: isUrdu ? 1.55 : 1.25,
                       color: HubColors.textSecondary(isDark),

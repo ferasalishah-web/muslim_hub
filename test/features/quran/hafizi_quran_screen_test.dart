@@ -115,10 +115,10 @@ void main() {
         await tester.pump();
         expect(prefs.getBool('sixteen_line_quran_flip_sound'), isTrue);
 
-        // Uniform bottom action cards render cleanly.
+        // Redundant Open Surah & Juz Index row is removed from Themes & Sound sheet.
         expect(
           find.text(isUrdu ? 'سورۃ اور پارہ انڈیکس کھولیں' : 'Open Surah & Juz Index'),
-          findsOneWidget,
+          findsNothing,
         );
         expect(tester.takeException(), isNull);
       },

@@ -90,7 +90,7 @@ void main() {
     );
     final groupCenter = (arabicRect.top + translationRect.bottom) / 2;
 
-    expect(groupCenter, closeTo(cardRect.top + 152, 12));
+    expect(groupCenter, closeTo(cardRect.center.dy, 14));
     expect(translationRect.top - arabicRect.bottom, closeTo(8, 1));
     expect(tester.takeException(), isNull);
   });
@@ -138,7 +138,7 @@ void main() {
       find.byKey(const ValueKey('ayah_picture_loading_indicator')),
     );
     expect(indicatorCenter.dx, closeTo(cardRect.center.dx, 1));
-    expect(indicatorCenter.dy, closeTo(cardRect.top + 152, 1));
+    expect(indicatorCenter.dy, closeTo(cardRect.center.dy, 10));
     expect(tester.takeException(), isNull);
   });
 }

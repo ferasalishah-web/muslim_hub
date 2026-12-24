@@ -66,9 +66,7 @@ class DuaTasbihCounter extends ConsumerWidget {
                             trackColor: isDark
                                 ? HubColors.darkSurfaceElevated
                                 : const Color(0xFFE2E8F0),
-                            progressColor: isCompleted
-                                ? const Color(0xFF10B981)
-                                : HubColors.sagePrimary,
+                            progressColor: HubColors.goldIcon(isDark),
                             strokeWidth: 4.5,
                           ),
                         ),
@@ -80,14 +78,16 @@ class DuaTasbihCounter extends ConsumerWidget {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: isCompleted
-                                ? HubColors.sagePrimary
+                                ? HubColors.goldIcon(isDark)
                                 : HubColors.surfaceElevated(isDark),
                           ),
                           child: Center(
                             child: isCompleted
-                                ? const Icon(
+                                ? Icon(
                                     Icons.check_rounded,
-                                    color: Colors.white,
+                                    color: isDark
+                                        ? const Color(0xFF161513)
+                                        : Colors.white,
                                     size: 28,
                                   )
                                 : Text(
@@ -119,15 +119,15 @@ class DuaTasbihCounter extends ConsumerWidget {
                                 fontSize: 15,
                                 fontWeight: FontWeight.w700,
                                 color: isCompleted
-                                    ? HubColors.sagePrimary
+                                    ? HubColors.goldIcon(isDark)
                                     : HubColors.textPrimary(isDark),
                               ),
                             ),
                             if (isCompleted) ...[
                               const SizedBox(width: 6),
-                              const Icon(
+                              Icon(
                                 PhosphorIcons.checkCircleFill,
-                                color: HubColors.sagePrimary,
+                                color: HubColors.goldIcon(isDark),
                                 size: 16,
                               ),
                             ],

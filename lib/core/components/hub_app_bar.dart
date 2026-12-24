@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:muslim_hub/core/design_system/hub_icons.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
 import 'package:muslim_hub/core/theme/hub_spacing.dart';
 import 'package:muslim_hub/core/typography/localized_font.dart';
@@ -36,9 +37,13 @@ class HubAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool showBottomDivider;
 
   @override
-  Size get preferredSize => Size.fromHeight(
-        (subtitle != null ? 72 : 58) + (bottom?.preferredSize.height ?? 0),
-      );
+  Size get preferredSize {
+    final isRootTab = showBackButton == false;
+    final baseHeight = isRootTab
+        ? (subtitle != null ? 70.0 : 56.0)
+        : (subtitle != null ? 66.0 : 52.0);
+    return Size.fromHeight(baseHeight + (bottom?.preferredSize.height ?? 0));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +60,7 @@ class HubAppBar extends StatelessWidget implements PreferredSizeWidget {
 
     final canPop = Navigator.canPop(context);
     final effectiveShowBack = showBackButton ?? canPop;
+    final isSubPage = effectiveShowBack;
 
     return AppBar(
       automaticallyImplyLeading: false,
@@ -63,29 +69,30 @@ class HubAppBar extends StatelessWidget implements PreferredSizeWidget {
       iconTheme: IconThemeData(color: titleColor),
       actionsIconTheme: IconThemeData(color: titleColor),
       surfaceTintColor: Colors.transparent,
-      systemOverlayStyle: isBgDark
-          ? SystemUiOverlayStyle.light.copyWith(
-              statusBarColor: pal.background,
-            )
-          : SystemUiOverlayStyle.dark.copyWith(
-              statusBarColor: pal.background,
-            ),
-      toolbarHeight: subtitle != null ? 72 : 58,
+      systemOverlayStyle: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: isBgDark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: isBgDark ? Brightness.dark : Brightness.light,
+        systemStatusBarContrastEnforced: false,
+      ),
+      toolbarHeight: isSubPage
+          ? (subtitle != null ? 66 : 52)
+          : (subtitle != null ? 70 : 56),
       elevation: 0,
       scrolledUnderElevation: 0,
-      leadingWidth: effectiveShowBack ? 56 : null,
-      leading: effectiveShowBack
+      leadingWidth: isSubPage ? 50 : null,
+      leading: isSubPage
           ? IconButton(
               tooltip: MaterialLocalizations.of(context).backButtonTooltip,
               onPressed: onBack ?? () => Navigator.of(context).maybePop(),
               icon: Icon(
-                Icons.arrow_back_rounded,
-                size: 24,
+                HubIcons.back(context),
+                size: 20,
                 color: titleColor,
               ),
             )
           : null,
-      titleSpacing: effectiveShowBack ? 0 : HubSpacing.lg,
+      titleSpacing: isSubPage ? 0 : HubSpacing.lg,
       centerTitle: false,
       title: titleWidget ??
           Column(
@@ -101,10 +108,10 @@ class HubAppBar extends StatelessWidget implements PreferredSizeWidget {
                   style: TextStyle(
                     color: titleColor,
                     fontFamily: localizedFontFamily(context),
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
+                    fontSize: isSubPage ? 17 : 20,
+                    fontWeight: isSubPage ? FontWeight.w600 : FontWeight.w700,
                     height: isUrdu ? 1.5 : 1.2,
-                    letterSpacing: isUrdu ? 0 : -0.2,
+                    letterSpacing: isUrdu ? 0 : (isSubPage ? -0.25 : -0.3),
                   ),
                 ),
               ),
@@ -117,7 +124,7 @@ class HubAppBar extends StatelessWidget implements PreferredSizeWidget {
                   style: TextStyle(
                     color: subtitleColor,
                     fontFamily: localizedFontFamily(context),
-                    fontSize: 12,
+                    fontSize: isSubPage ? 11.5 : 12,
                     fontWeight: FontWeight.w400,
                     height: isUrdu ? 1.55 : 1.25,
                   ),

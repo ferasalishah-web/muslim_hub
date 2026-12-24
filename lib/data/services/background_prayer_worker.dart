@@ -287,6 +287,14 @@ class BackgroundPrayerWorker {
     params.highLatitudeRule = highLatitudeRuleFor(
       settings.highLatitudeAdjustment,
     );
+    params.adjustments = PrayerAdjustments(
+      fajr: settings.fajrOffset,
+      sunrise: settings.sunriseOffset,
+      dhuhr: settings.dhuhrOffset,
+      asr: settings.asrOffset,
+      maghrib: settings.maghribOffset,
+      isha: settings.ishaOffset,
+    );
 
     for (int i = 0; i < daysToSchedule; i++) {
       final date = now.add(Duration(days: i));

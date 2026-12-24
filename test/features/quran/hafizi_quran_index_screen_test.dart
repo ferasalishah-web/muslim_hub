@@ -141,7 +141,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    // Enter page 387 in search
+    // Open AppBar search and enter page 387
+    await tester.tap(find.byKey(const ValueKey('sixteen-line-search-toggle')));
+    await tester.pump();
     await tester.enterText(find.byType(TextField), '387');
     await tester.pumpAndSettle();
 

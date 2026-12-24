@@ -32,9 +32,11 @@ class SurahInfo {
   }
 }
 
+final List<SurahInfo> _cachedSurahInfo = List<SurahInfo>.unmodifiable(
+  (jsonDecode(surahsJson) as List<dynamic>)
+      .map((e) => SurahInfo.fromJson(e as Map<String, dynamic>)),
+);
+
 final surahInfoProvider = Provider<List<SurahInfo>>((ref) {
-  final json = jsonDecode(surahsJson) as List<dynamic>;
-  return json
-      .map((e) => SurahInfo.fromJson(e as Map<String, dynamic>))
-      .toList();
+  return _cachedSurahInfo;
 });

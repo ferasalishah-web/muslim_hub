@@ -1,13 +1,16 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:muslim_hub/core/components/hub_status_beacon.dart';
+import 'package:muslim_hub/core/design_system/hub_design_system.dart';
 import 'package:muslim_hub/core/navigation/analytics_screen_names.dart';
 import 'package:muslim_hub/core/navigation/app_routes.dart';
 import 'package:muslim_hub/core/storage/app_prefs.dart';
-import 'package:muslim_hub/core/typography/app_typography.dart';
 import 'package:muslim_hub/core/typography/localized_font.dart';
+import 'package:muslim_hub/features/quran/domain/quran_arabic_normalizer.dart';
 import 'package:muslim_hub/data/models/quran_models.dart';
 import 'package:muslim_hub/data/providers/quran_data_provider.dart';
 import 'package:muslim_hub/data/providers/surah_info_provider.dart';
@@ -20,14 +23,12 @@ import 'package:muslim_hub/features/quran/presentation/screens/quran_navigation_
 import 'package:muslim_hub/features/quran/presentation/widgets/quran_player_overlay.dart';
 import 'package:muslim_hub/features/quran/presentation/widgets/quran_reader_app_bar_title.dart';
 import 'package:muslim_hub/features/quran/application/quran_view_settings.dart';
-import 'package:muslim_hub/core/components/hub_app_bar.dart';
 import 'package:muslim_hub/core/components/hub_toast.dart';
 import 'package:muslim_hub/core/extensions/number_localization.dart';
 import 'package:muslim_hub/features/quran/application/juz_names_provider.dart';
 import 'package:muslim_hub/features/quran/application/surah_names_provider.dart';
 import 'package:muslim_hub/features/quran/presentation/widgets/surah_ornate_header.dart';
 import 'package:muslim_hub/features/quran/presentation/widgets/ayah_action_sheet.dart';
-import 'package:muslim_hub/core/theme/app_colors.dart';
 import 'package:muslim_hub/core/theme/hub_physics.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
@@ -656,13 +657,16 @@ class _AyahCard extends ConsumerWidget {
       )),
     );
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final goldTint = HubDesignTokens.iconForeground(isDark);
     final cardColor = isCurrent
-        ? (isDark ? const Color(0xFF132820) : const Color(0xFFF0FDF4))
+        ? (isDark ? const Color(0xFF221F1A) : const Color(0xFFF5EFE4))
         : palette.card;
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
     final reference = isUrdu
         ? 'القرآن ${ayah.surahNumber.toLocalizedNumber(context)}:${ayah.numberInSurah.toLocalizedNumber(context)}'
         : '${ayah.surahNumber}:${ayah.numberInSurah}';
+
+    final parsedArabic = _prepareAyahArabic(ayah);
 
     return GestureDetector(
       onLongPress: () {
@@ -686,31 +690,20 @@ class _AyahCard extends ConsumerWidget {
         duration: const Duration(milliseconds: 220),
         decoration: BoxDecoration(
           color: cardColor,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: isCurrent
-                ? HubColors.sagePrimary.withValues(alpha: 0.7)
+                ? HubColors.goldAccent.withValues(alpha: isDark ? 0.45 : 0.42)
                 : HubColors.borderSubtle(isDark),
-            width: isCurrent ? 1.5 : 1,
+            width: isCurrent ? 1.1 : 0.9,
           ),
-          boxShadow: isCurrent
-              ? [
-                  BoxShadow(
-                    color: HubColors.sagePrimary.withValues(
-                      alpha: isDark ? 0.2 : 0.1,
-                    ),
-                    blurRadius: 12,
-                    offset: const Offset(0, 3),
-                  ),
-                ]
-              : null,
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -718,28 +711,29 @@ class _AyahCard extends ConsumerWidget {
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
+                          horizontal: 9,
+                          vertical: 3.5,
                         ),
                         decoration: BoxDecoration(
                           color: isCurrent
-                              ? HubColors.sagePrimary
-                              : HubColors.sagePrimary.withValues(
-                                  alpha: isDark ? 0.2 : 0.1,
-                                ),
+                              ? (isDark
+                                  ? const Color(0xFFE2C67E)
+                                  : const Color(0xFF9A762A))
+                              : HubDesignTokens.linenSurface(isDark),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
                           reference,
                           style: TextStyle(
                             color: isCurrent
-                                ? Colors.white
-                                : HubColors.sagePrimary,
-                            fontFamily: isUrdu
-                                ? 'Noto Nastaliq Urdu'
-                                : 'Urbanist',
+                                ? (isDark
+                                    ? const Color(0xFF161513)
+                                    : Colors.white)
+                                : HubColors.textSecondary(isDark),
+                            fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                       ),
@@ -747,33 +741,31 @@ class _AyahCard extends ConsumerWidget {
                       if (isCurrent)
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2.5,
+                            horizontal: 9,
+                            vertical: 3.5,
                           ),
                           decoration: BoxDecoration(
-                            color: HubColors.sagePrimary.withValues(
-                              alpha: 0.15,
+                            color: HubColors.goldSurface(isDark),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: HubColors.goldBorder(isDark),
+                              width: 0.75,
                             ),
-                            borderRadius: BorderRadius.circular(6),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  color: HubColors.accentText(isDark),
-                                  shape: BoxShape.circle,
-                                ),
+                              HubStatusBeacon(
+                                color: goldTint,
+                                size: 5.5,
                               ),
-                              const SizedBox(width: 5),
+                              const SizedBox(width: 6),
                               Text(
                                 player.isPlaying
                                     ? context.loc.playing
                                     : context.loc.paused,
                                 style: TextStyle(
-                                  color: HubColors.accentText(isDark),
+                                  color: goldTint,
                                   fontFamily: localizedFontFamily(context),
                                   fontWeight: FontWeight.w700,
                                   fontSize: 11,
@@ -784,12 +776,32 @@ class _AyahCard extends ConsumerWidget {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   MediaQuery.withNoTextScaling(
                     child: Directionality(
                       textDirection: TextDirection.rtl,
-                      child: Text(
-                        _displayArabicText(context, ayah),
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(text: parsedArabic.body),
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.middle,
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: _QuranMajeedAyahRosette(
+                                  key: ValueKey(
+                                    'ayah_rosette_${ayah.numberInSurah}',
+                                  ),
+                                  ayahNumber: ayah.numberInSurah,
+                                  trailingWaqf: parsedArabic.trailingWaqf,
+                                  arabicFontSize: settings.arabicFontSize,
+                                  isDark: isDark,
+                                  isActive: isCurrent,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                         textAlign: TextAlign.right,
                         style: getArabicTextStyle(settings, palette.title),
                       ),
@@ -850,7 +862,7 @@ class _AyahCard extends ConsumerWidget {
                           ? CupertinoIcons.pause_fill
                           : CupertinoIcons.play_fill,
                       size: 20,
-                      color: isCurrent ? HubColors.sagePrimary : palette.title,
+                      color: isCurrent ? goldTint : palette.title,
                     ),
                   ),
                   IconButton(
@@ -866,9 +878,7 @@ class _AyahCard extends ConsumerWidget {
                           ? CupertinoIcons.bookmark_fill
                           : CupertinoIcons.bookmark,
                       size: 20,
-                      color: isBookmarked
-                          ? HubColors.sagePrimary
-                          : palette.subtitle,
+                      color: isBookmarked ? goldTint : palette.subtitle,
                     ),
                   ),
                   IconButton(
@@ -918,15 +928,199 @@ class _AyahCard extends ConsumerWidget {
     );
   }
 
-  String _displayArabicText(BuildContext context, Ayah ayah) {
+  ({String body, String? trailingWaqf}) _prepareAyahArabic(Ayah ayah) {
     String text = ayah.text;
     if (ayah.surahNumber != 1 && ayah.numberInSurah == 1) {
-      const bismillah = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
-      text = text.replaceFirst(bismillah, '').trim();
+      text = text
+          .replaceFirst('بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ', '')
+          .replaceFirst('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ', '')
+          .trim();
     }
-    final verseNum = ayah.numberInSurah.toLocalizedNumber(context);
-    return '$text ﴿$verseNum﴾';
+    final normalized = QuranArabicNormalizer.tightenStandaloneWaw(
+      QuranArabicNormalizer.normalizeForIndoPak(text),
+    );
+    return QuranArabicNormalizer.splitTrailingAyahWaqf(normalized);
   }
+}
+
+/// Quran Majeed-inspired 8-Petal Illuminated Gold Scalloped Ayah Rosette.
+///
+/// Renders authentic IndoPak Arabic-Indic numerals (`١`, `٢`, `٣`...) inside a
+/// sculpted double-ring golden manuscript seal, seating any trailing waqf/ruku
+/// mark cleanly above the rosette crown with zero dotted circles.
+class _QuranMajeedAyahRosette extends StatelessWidget {
+  const _QuranMajeedAyahRosette({
+    super.key,
+    required this.ayahNumber,
+    required this.arabicFontSize,
+    required this.isDark,
+    required this.isActive,
+    this.trailingWaqf,
+  });
+
+  final int ayahNumber;
+  final String? trailingWaqf;
+  final double arabicFontSize;
+  final bool isDark;
+  final bool isActive;
+
+  static String _toArabicIndic(int n) {
+    const digits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+    return n
+        .toString()
+        .codeUnits
+        .map((c) => (c >= 48 && c <= 57) ? digits[c - 48] : String.fromCharCode(c))
+        .join();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final badgeSize = (arabicFontSize * 1.18).clamp(32.0, 48.0);
+    final arabicNum = _toArabicIndic(ayahNumber);
+    final numFontSize = arabicNum.length >= 3
+        ? badgeSize * 0.30
+        : (arabicNum.length == 2 ? badgeSize * 0.36 : badgeSize * 0.42);
+    final goldInk = HubDesignTokens.iconForeground(isDark);
+
+    return SizedBox(
+      width: badgeSize,
+      height: badgeSize,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          if (trailingWaqf != null && trailingWaqf!.isNotEmpty)
+            Positioned(
+              top: -(arabicFontSize * 0.56),
+              child: Text(
+                trailingWaqf!,
+                textDirection: TextDirection.rtl,
+                style: TextStyle(
+                  fontFamily: HubTypography.indopakFontFamily,
+                  fontFamilyFallback: HubTypography.arabicFontFallback,
+                  fontSize: arabicFontSize * 0.68,
+                  height: 1.0,
+                  color: goldInk,
+                ),
+              ),
+            ),
+          CustomPaint(
+            size: Size.square(badgeSize),
+            painter: _MajeedRosettePainter(
+              isDark: isDark,
+              isActive: isActive,
+            ),
+          ),
+          Center(
+            child: Text(
+              arabicNum,
+              textAlign: TextAlign.center,
+              textHeightBehavior: const TextHeightBehavior(
+                applyHeightToFirstAscent: false,
+                applyHeightToLastDescent: false,
+              ),
+              style: TextStyle(
+                fontFamily: HubTypography.urduFontFamily,
+                fontSize: numFontSize,
+                height: 1.0,
+                fontWeight: FontWeight.w700,
+                color: isActive
+                    ? (isDark
+                        ? const Color(0xFFFEF3C7)
+                        : const Color(0xFF5C4312))
+                    : (isDark
+                        ? const Color(0xFFE7CE8E)
+                        : const Color(0xFF6B5018)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Paints a bespoke Quran Majeed 8-petal scalloped gold manuscript rosette
+/// with an inner hairline ring and 8 delicate cardinal micro-dots.
+class _MajeedRosettePainter extends CustomPainter {
+  const _MajeedRosettePainter({
+    required this.isDark,
+    required this.isActive,
+  });
+
+  final bool isDark;
+  final bool isActive;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    final outerR = size.width * 0.46;
+    final valleyR = size.width * 0.37;
+    const petals = 8;
+
+    final rosettePath = Path();
+    for (var i = 0; i < petals; i++) {
+      final a0 = (i * 2 * math.pi) / petals - math.pi / 2;
+      final aMid = ((i + 0.5) * 2 * math.pi) / petals - math.pi / 2;
+      final a1 = ((i + 1) * 2 * math.pi) / petals - math.pi / 2;
+
+      final p0 = Offset(cx + valleyR * math.cos(a0), cy + valleyR * math.sin(a0));
+      final pCtrl = Offset(
+        cx + (outerR * 1.12) * math.cos(aMid),
+        cy + (outerR * 1.12) * math.sin(aMid),
+      );
+      final p1 = Offset(cx + valleyR * math.cos(a1), cy + valleyR * math.sin(a1));
+
+      if (i == 0) {
+        rosettePath.moveTo(p0.dx, p0.dy);
+      }
+      rosettePath.quadraticBezierTo(pCtrl.dx, pCtrl.dy, p1.dx, p1.dy);
+    }
+    rosettePath.close();
+
+    final gold = isDark ? const Color(0xFFE7CE8E) : const Color(0xFFB58E3D);
+    final fillColor = isActive
+        ? gold.withValues(alpha: isDark ? 0.24 : 0.22)
+        : gold.withValues(alpha: isDark ? 0.13 : 0.11);
+
+    // 1. Soft illuminated gold medallion fill
+    canvas.drawPath(rosettePath, Paint()..color = fillColor);
+
+    // 2. Crisp outer scalloped gold rim
+    canvas.drawPath(
+      rosettePath,
+      Paint()
+        ..color = gold.withValues(alpha: isActive ? 0.92 : 0.72)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = isActive ? 1.25 : 1.0,
+    );
+
+    // 3. Delicate inner circular sanctuary ring
+    canvas.drawCircle(
+      Offset(cx, cy),
+      size.width * 0.30,
+      Paint()
+        ..color = gold.withValues(alpha: isActive ? 0.55 : 0.38)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.75,
+    );
+
+    // 4. Four tiny cardinal pearl accents
+    final dotPaint = Paint()..color = gold.withValues(alpha: isActive ? 0.95 : 0.72);
+    for (var i = 0; i < 4; i++) {
+      final angle = i * math.pi / 2;
+      final pt = Offset(
+        cx + (size.width * 0.45) * math.cos(angle),
+        cy + (size.width * 0.45) * math.sin(angle),
+      );
+      canvas.drawCircle(pt, 1.05, dotPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _MajeedRosettePainter oldDelegate) =>
+      oldDelegate.isDark != isDark || oldDelegate.isActive != isActive;
 }
 
 class _ReaderItem {

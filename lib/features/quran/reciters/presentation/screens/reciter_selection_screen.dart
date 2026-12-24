@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:muslim_hub/core/components/cards/hub_selection_card.dart';
+import 'package:muslim_hub/core/components/hub_section_header.dart';
+import 'package:muslim_hub/core/theme/hub_spacing.dart';
 import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:muslim_hub/core/components/cards/reciter_avatar.dart';
 import 'package:muslim_hub/data/static_data/reciters_list.dart';
@@ -71,9 +73,7 @@ class _ReciterSelectionScreenState extends ConsumerState<ReciterSelectionScreen>
 
     return SearchablePickerScaffold(
       title: context.loc.chooseReciter,
-      searchHint: isUrdu
-          ? 'قاری تلاش کریں (انگریزی، عربی)…'
-          : 'Search 20+ Reciters (English, Arabic)…',
+      searchHint: isUrdu ? 'قاری تلاش کریں…' : 'Search reciters…',
       palette: palette,
       onQueryChanged: (query) => setState(() => _searchQuery = query),
       child: isSearching
@@ -104,6 +104,7 @@ class _ReciterSelectionScreenState extends ConsumerState<ReciterSelectionScreen>
                   title: isUrdu ? 'حالیہ' : 'Recent',
                   palette: palette,
                   isUrdu: isUrdu,
+                  isFirst: true,
                 ),
                 _buildReciterCard(
                   reciter: selectedReciter,
@@ -112,7 +113,7 @@ class _ReciterSelectionScreenState extends ConsumerState<ReciterSelectionScreen>
                   isUrdu: isUrdu,
                 ),
                 _buildSectionHeader(
-                  title: isUrdu ? 'تمام قراء' : 'All Reciters (A–Z)',
+                  title: isUrdu ? 'تمام قراء' : 'All Reciters',
                   palette: palette,
                   isUrdu: isUrdu,
                   count: otherReciters.length,
@@ -135,34 +136,27 @@ class _ReciterSelectionScreenState extends ConsumerState<ReciterSelectionScreen>
     required SettingsPalette palette,
     required bool isUrdu,
     int? count,
+    bool isFirst = false,
   }) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontFamily: isUrdu ? urduFontFamily : latinFontFamily,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: isUrdu ? 0 : 0.8,
-              color: palette.subtitle.withValues(alpha: 0.8),
-            ),
-          ),
-          if (count != null)
-            Text(
+    return HubSectionHeader(
+      title: title,
+      padding: EdgeInsets.fromLTRB(
+        4,
+        isFirst ? 6 : 16,
+        4,
+        HubSpacing.sectionHeaderGap,
+      ),
+      trailing: count != null
+          ? Text(
               '$count',
               style: TextStyle(
                 fontFamily: 'Urbanist',
-                fontSize: 12,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-                color: palette.subtitle.withValues(alpha: 0.6),
+                color: palette.subtitle.withValues(alpha: 0.65),
               ),
-            ),
-        ],
-      ),
+            )
+          : null,
     );
   }
 
@@ -182,9 +176,6 @@ class _ReciterSelectionScreenState extends ConsumerState<ReciterSelectionScreen>
       titleFontFamily: isUrdu ? arabicFontFamily : latinFontFamily,
       subtitle: isUrdu ? reciter.englishName : reciter.name,
       subtitleFontFamily: isUrdu ? latinFontFamily : arabicFontFamily,
-      badge: isRecent
-          ? (isUrdu ? 'حالیہ' : 'Recent')
-          : '${reciter.bitrate} kbps',
       isSelected: isSelected,
       leading: ReciterAvatar(
         identifier: reciter.identifier,

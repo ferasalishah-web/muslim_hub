@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:muslim_hub/core/components/hub_badge.dart';
 import 'package:muslim_hub/core/components/hub_card.dart';
+import 'package:muslim_hub/core/components/hub_icon_badge.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
 import 'package:muslim_hub/core/theme/hub_spacing.dart';
 import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
@@ -32,7 +34,6 @@ class QuranSettingTileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
-    final effectiveIconColor = iconColor ?? HubColors.sagePrimary;
 
     return HubCard(
       onTap: onTap,
@@ -47,28 +48,12 @@ class QuranSettingTileCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: effectiveIconColor.withValues(
-                    alpha: isDark ? 0.16 : 0.08,
-                  ),
-                  borderRadius: BorderRadius.circular(HubSpacing.radiusMd),
-                  border: Border.all(
-                    color: effectiveIconColor.withValues(
-                      alpha: isDark ? 0.28 : 0.15,
-                    ),
-                    width: 0.8,
-                  ),
-                ),
-                child: Center(
-                  child: PhosphorIcon(
-                    icon,
-                    size: 19,
-                    color: effectiveIconColor,
-                  ),
-                ),
+              HubIconBadge(
+                icon: icon,
+                size: 40,
+                iconSize: 19,
+                borderRadius: HubSpacing.radiusMd,
+                color: iconColor,
               ),
               const SizedBox(width: HubSpacing.mdCompact),
               Expanded(
@@ -85,7 +70,7 @@ class QuranSettingTileCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontFamily: isUrdu
-                                  ? 'Noto Nastaliq Urdu'
+                                  ? urduFontFamily
                                   : 'Urbanist',
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
@@ -110,7 +95,7 @@ class QuranSettingTileCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: isUrdu
-                              ? 'Noto Nastaliq Urdu'
+                              ? urduFontFamily
                               : 'Urbanist',
                           fontSize: 12.5,
                           fontWeight: FontWeight.w400,

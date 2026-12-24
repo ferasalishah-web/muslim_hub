@@ -3,31 +3,26 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:just_audio/just_audio.dart';
-import 'package:just_audio_background/just_audio_background.dart';
 import 'package:paper_curl/paper_curl.dart';
 import 'package:muslim_hub/core/components/center_loading_view.dart';
-import 'package:muslim_hub/core/components/hub_app_bar.dart';
-import 'package:muslim_hub/core/components/hub_bottom_sheet.dart';
-import 'package:muslim_hub/core/components/hub_toast.dart';
-import 'package:muslim_hub/core/components/hub_touch_feedback.dart';
+import 'package:muslim_hub/core/design_system/hub_design_system.dart';
 import 'package:muslim_hub/core/extensions/number_localization.dart';
 import 'package:muslim_hub/core/navigation/app_routes.dart';
-import 'package:muslim_hub/core/theme/app_colors.dart';
-import 'package:muslim_hub/core/theme/hub_spacing.dart';
 import 'package:muslim_hub/data/providers/shared_prefs_provider.dart';
 import 'package:muslim_hub/data/providers/surah_info_provider.dart';
 import 'package:muslim_hub/features/quran/presentation/widgets/quran_reader_app_bar_title.dart';
 import 'package:muslim_hub/features/quran/hafizi_quran/domain/hafizi_quran_labels.dart';
-import 'package:muslim_hub/features/quran/hafizi_quran/application/hifz_routine_service.dart';
 import 'package:muslim_hub/features/quran/hafizi_quran/application/hafizi_bookmarks_service.dart';
 import 'package:muslim_hub/features/quran/hafizi_quran/application/hafizi_page_theme.dart';
 import 'package:muslim_hub/features/quran/hafizi_quran/data/hafizi_quran_data.dart';
+import 'package:muslim_hub/features/quran/hafizi_quran/presentation/widgets/hafizi_bookmark_sheet.dart';
 import 'package:muslim_hub/features/quran/hafizi_quran/presentation/widgets/hafizi_display_sheet.dart';
+import 'package:muslim_hub/features/quran/hafizi_quran/presentation/widgets/hafizi_hifz_veil.dart';
+import 'package:muslim_hub/features/quran/hafizi_quran/presentation/widgets/hafizi_page_jump_sheet.dart';
+import 'package:muslim_hub/features/quran/hafizi_quran/presentation/widgets/hafizi_reader_dock.dart';
 import 'package:muslim_hub/features/quran/hafizi_quran/presentation/widgets/hafizi_scanned_page.dart';
 import 'package:muslim_hub/features/quran/application/surah_names_provider.dart';
 import 'package:muslim_hub/l10n/app_localization_ext.dart';
-import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 const _lastPageKey = 'sixteen_line_quran_last_page';
 const _brightnessKey = 'sixteen_line_quran_brightness';
@@ -83,8 +78,9 @@ class _HafiziQuranScreenState
   /// Bumped on every jump so the page view is rebuilt at the new page.
   int _jumps = 0;
 
-  AudioPlayer? _flipPlayer;
-  bool _flipSoundReady = false;
+  static const MethodChannel _sfxChannel = MethodChannel(
+    'com.smartailabs.muslim.hub/sfx',
+  );
   DateTime _lastFlipSoundAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
@@ -95,63 +91,29 @@ class _HafiziQuranScreenState
 
   Future<void> _initFlipSound() async {
     try {
-      final player = AudioPlayer(
-        handleInterruptions: false,
-        androidApplyAudioAttributes: false,
-      );
-      await player.setAudioSource(
-        ClippingAudioSource(
-          start: const Duration(milliseconds: 120),
-          end: const Duration(milliseconds: 700),
-          child: AudioSource.asset(
-            'assets/sounds/creatorshome-turn-a-page-336933.mp3',
-            tag: const MediaItem(
-              id: 'mushaf-page-flip',
-              title: 'Page Turn',
-            ),
-          ),
-        ),
-      );
-      await player.setVolume(1.0);
-      if (!mounted) {
-        await player.dispose();
-        return;
-      }
-      _flipPlayer = player;
-      _flipSoundReady = true;
+      await _sfxChannel.invokeMethod<bool>('preloadPageFlip');
     } catch (e) {
-      debugPrint('[PageFlipAudio] init skipped: $e');
+      debugPrint('[PageFlipAudio] native preload skipped: $e');
     }
   }
 
   Future<void> _playFlipSound() async {
     if (!ref.read(hafiziFlipSoundProvider)) return;
-    final player = _flipPlayer;
-    if (!_flipSoundReady || player == null) return;
     final now = DateTime.now();
-    if (now.difference(_lastFlipSoundAt).inMilliseconds < 90) return;
+    if (now.difference(_lastFlipSoundAt).inMilliseconds < 85) return;
     _lastFlipSoundAt = now;
-    try {
-      await player.seek(Duration.zero);
-      unawaited(player.play().catchError((_) {}));
-    } catch (e) {
-      debugPrint('[PageFlipAudio] play error: $e');
-    }
-  }
 
-  @override
-  void dispose() {
-    final player = _flipPlayer;
-    _flipPlayer = null;
-    if (player != null) {
-      unawaited(player.dispose().catchError((_) {}));
+    try {
+      await _sfxChannel.invokeMethod<bool>('playPageFlip');
+    } catch (e) {
+      debugPrint('[PageFlipAudio] native play skipped: $e');
     }
-    super.dispose();
   }
 
   void _onPageChanged(int page) {
     if (page == _page) return;
     HapticFeedback.selectionClick();
+    unawaited(_playFlipSound());
     setState(() => _page = page);
     ref.read(sixteenLineLastPageProvider.notifier).save(page);
   }
@@ -202,235 +164,31 @@ class _HafiziQuranScreenState
 
   Future<void> _toggleBookmark(bool isUrdu) async {
     HapticFeedback.lightImpact();
-    final notifier = ref.read(sixteenLineBookmarksProvider.notifier);
-    final bookmarks = ref.read(sixteenLineBookmarksProvider);
-    final existing = bookmarks.where((b) => b.page == _page).toList();
     final quran = ref.read(sixteenLineQuranProvider).asData?.value;
     final juzNum = quran?.juzForPage(_page) ?? 1;
     final surahName = _surahDisplayNameForPage(_page, isUrdu);
-    final routine = ref.read(hifzRoutineProvider);
-    final routineNotifier = ref.read(hifzRoutineProvider.notifier);
-    final printedPage = (_page + 1).toLocalizedNumber(context);
 
-    await HubBottomSheet.show<void>(
+    await HafiziBookmarkSheet.show(
       context: context,
-      title: isUrdu ? 'صفحہ $printedPage · $surahName' : 'Page $printedPage · $surahName',
-      subtitle: isUrdu
-          ? 'نشانی یا حفظ کا مقام منتخب کریں'
-          : 'Bookmark or pin to Sabaq, Sabqi & Manzil',
-      child: Builder(
-        builder: (ctx) {
-          final isDark = Theme.of(ctx).brightness == Brightness.dark;
-          final isGeneralBookmarked =
-              existing.any((b) => b.type == HafizBookmarkType.general);
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (routine.sabaqPage == _page)
-                  ListTile(
-                    leading: Icon(
-                      Icons.check_circle_rounded,
-                      color: HubColors.accentText(isDark),
-                    ),
-                    title: Text(
-                      isUrdu
-                          ? 'آج کا سبق مکمل نشان زد کریں'
-                          : 'Mark Today\'s Sabaq Complete',
-                    ),
-                    onTap: () async {
-                      Navigator.of(ctx).pop();
-                      await routineNotifier.completeSabaqToday(
-                        surahNameForPage: (p) =>
-                            _surahDisplayNameForPage(p, isUrdu),
-                      );
-                      if (!mounted) return;
-                      showHubToast(
-                        context,
-                        isUrdu
-                            ? 'ماشاءاللہ! آج کا سبق مکمل ہو گیا'
-                            : 'MashaAllah! Sabaq logged & advanced',
-                      );
-                    },
-                  ),
-                ListTile(
-                  leading: Icon(
-                    isGeneralBookmarked
-                        ? PhosphorIcons.bookmarkSimpleFill
-                        : PhosphorIcons.bookmarkSimple,
-                    color: HubColors.accentText(isDark),
-                  ),
-                  title: Text(
-                    isGeneralBookmarked
-                        ? (isUrdu ? 'عام نشانی ہٹائیں' : 'Remove General Bookmark')
-                        : (isUrdu ? 'صفحہ بطور نشانی محفوظ کریں' : 'Save Page Bookmark'),
-                  ),
-                  onTap: () async {
-                    Navigator.of(ctx).pop();
-                    if (isGeneralBookmarked) {
-                      await notifier.removeBookmark(_page);
-                      if (!mounted) return;
-                      showHubToast(
-                        context,
-                        isUrdu ? 'نشانی ہٹا دی گئی' : 'Bookmark removed',
-                        type: HubToastType.info,
-                      );
-                    } else {
-                      await notifier.saveBookmark(
-                        page: _page,
-                        surahName: surahName,
-                        juzNumber: juzNum,
-                        type: HafizBookmarkType.general,
-                      );
-                      if (!mounted) return;
-                      showHubToast(
-                        context,
-                        isUrdu
-                            ? 'صفحہ $printedPage محفوظ ہو گیا'
-                            : 'Page $printedPage bookmarked',
-                      );
-                    }
-                  },
-                ),
-                const Divider(height: 12),
-                ListTile(
-                  leading: const Icon(
-                    Icons.menu_book_rounded,
-                    color: Color(0xFF10B981),
-                  ),
-                  title: Text(
-                    isUrdu ? 'اس صفحے کو سبق مقرر کریں' : 'Set as Sabaq (New Lesson)',
-                  ),
-                  onTap: () async {
-                    Navigator.of(ctx).pop();
-                    await routineNotifier.setSabaqPage(
-                      _page,
-                      surahName: surahName,
-                      juzNumber: juzNum,
-                    );
-                    if (!mounted) return;
-                    showHubToast(
-                      context,
-                      isUrdu
-                          ? 'سبق صفحہ $printedPage پر مقرر ہو گیا'
-                          : 'Sabaq set to Page $printedPage',
-                    );
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(
-                    Icons.history_edu_rounded,
-                    color: Color(0xFF3B82F6),
-                  ),
-                  title: Text(
-                    isUrdu ? 'اس صفحے کو سبقی مقرر کریں' : 'Set as Sabqi (Recent Review)',
-                  ),
-                  onTap: () async {
-                    Navigator.of(ctx).pop();
-                    await routineNotifier.setSabqiCustomPage(
-                      _page,
-                      surahName: surahName,
-                      juzNumber: juzNum,
-                    );
-                    if (!mounted) return;
-                    showHubToast(
-                      context,
-                      isUrdu
-                          ? 'سبقی صفحہ $printedPage پر مقرر ہو گئی'
-                          : 'Sabqi set to Page $printedPage',
-                    );
-                  },
-                ),
-                ListTile(
-                  leading: const Icon(
-                    Icons.workspace_premium_rounded,
-                    color: Color(0xFFF59E0B),
-                  ),
-                  title: Text(
-                    isUrdu ? 'اس صفحے کو منزل مقرر کریں' : 'Set as Manzil (Major Revision)',
-                  ),
-                  onTap: () async {
-                    Navigator.of(ctx).pop();
-                    await routineNotifier.setManzilCustomPage(
-                      _page,
-                      surahName: surahName,
-                      juzNumber: juzNum,
-                    );
-                    if (!mounted) return;
-                    showHubToast(
-                      context,
-                      isUrdu
-                          ? 'منزل صفحہ $printedPage پر مقرر ہو گئی'
-                          : 'Manzil set to Page $printedPage',
-                    );
-                  },
-                ),
-              ],
-            ),
-          );
-        },
-      ),
+      ref: ref,
+      page: _page,
+      juzNumber: juzNum,
+      surahName: surahName,
+      surahNameForPage: (p) => _surahDisplayNameForPage(p, isUrdu),
     );
   }
 
   void _showQuickJumpSheet(int maxPages, bool isUrdu) {
-    final maxPrinted = maxPages + 1;
-    var tempPrinted = (_page + 1).toDouble();
-    HubBottomSheet.show<void>(
+    HapticFeedback.selectionClick();
+    final quran = ref.read(sixteenLineQuranProvider).asData?.value;
+    HafiziPageJumpSheet.show(
       context: context,
-      title: isUrdu ? 'صفحہ منتخب کریں' : 'Jump to Page',
-      subtitle: isUrdu
-          ? '۲ سے $maxPrinted تک'
-          : 'Slide to any page (2 – $maxPrinted)',
-      child: StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          final isDark = Theme.of(ctx).brightness == Brightness.dark;
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '${tempPrinted.round().toLocalizedNumber(ctx)} / ${maxPrinted.toLocalizedNumber(ctx)}',
-                  style: TextStyle(
-                    fontFamily: 'Urbanist',
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: HubColors.textPrimary(isDark),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Slider(
-                  value: tempPrinted.clamp(2, maxPrinted.toDouble()),
-                  min: 2,
-                  max: maxPrinted.toDouble(),
-                  activeColor: HubColors.sagePrimary,
-                  onChanged: (v) => setSheetState(() => tempPrinted = v),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: HubColors.sagePrimary,
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    onPressed: () {
-                      Navigator.of(ctx).pop();
-                      _jumpToPage(tempPrinted.round() - 1, maxPages);
-                    },
-                    child: Text(isUrdu ? 'صفحہ کھولیں' : 'Go to Page'),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
+      currentPage: _page,
+      maxPages: maxPages,
+      quran: quran,
+      surahNameForPage: (p) => _surahDisplayNameForPage(p, isUrdu),
+      onJumpToPage: (target) => _jumpToPage(target, maxPages),
+      onOpenIndex: _openIndex,
     );
   }
 
@@ -534,72 +292,15 @@ class _HafiziQuranScreenState
             },
           ),
 
-          // 2. Huffaz Revision Veil (draggable curtain)
+          // 2. Tactile Huffaz Revision Veil (draggable + line-by-line stepping)
           if (_hifzVeilEnabled)
-            Positioned.fill(
-              child: SafeArea(
-                child: LayoutBuilder(
-                  builder: (ctx, box) {
-                    final topY = (box.maxHeight * _hifzVeilTopFraction)
-                        .clamp(40.0, box.maxHeight - 80.0);
-                    return Stack(
-                      children: [
-                        Positioned(
-                          top: topY,
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          child: GestureDetector(
-                            onVerticalDragUpdate: (d) {
-                              setState(() {
-                                _hifzVeilTopFraction =
-                                    ((topY + d.delta.dy) / box.maxHeight)
-                                        .clamp(0.08, 0.85);
-                              });
-                            },
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: colors.background.withValues(alpha: 0.94),
-                                border: const Border(
-                                  top: BorderSide(
-                                    color: HubColors.goldAccent,
-                                    width: 2.0,
-                                  ),
-                                ),
-                              ),
-                              child: Column(
-                                children: [
-                                  Container(
-                                    margin: const EdgeInsets.only(top: 8),
-                                    width: 44,
-                                    height: 4,
-                                    decoration: BoxDecoration(
-                                      color: HubColors.goldAccent,
-                                      borderRadius: BorderRadius.circular(2),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    isUrdu
-                                        ? 'حفظ پریکٹس — نیچے کھینچیں'
-                                        : 'Hifz Veil · Drag down to reveal',
-                                    style: TextStyle(
-                                      fontFamily: 'Urbanist',
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: colors.accent,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
+            HafiziHifzVeil(
+              colors: colors,
+              topFraction: _hifzVeilTopFraction,
+              isUrdu: isUrdu,
+              onFractionChanged: (next) =>
+                  setState(() => _hifzVeilTopFraction = next),
+              onClose: () => setState(() => _hifzVeilEnabled = false),
             ),
 
           // 3. Hardware-free In-Reader Brightness Dimmer Overlay
@@ -653,7 +354,7 @@ class _HafiziQuranScreenState
                   child: AnimatedOpacity(
                     duration: const Duration(milliseconds: 180),
                     opacity: _controlsVisible ? 1.0 : 0.0,
-                    child: _ReaderFloatingDock(
+                    child: HafiziReaderDock(
                       colors: colors,
                       currentPage: _page + 1,
                       totalPages: totalPages + 1,
@@ -683,210 +384,6 @@ class _HafiziQuranScreenState
         ],
       ),
     ),
-    );
-  }
-}
-
-class _ReaderFloatingDock extends StatelessWidget {
-  const _ReaderFloatingDock({
-    required this.colors,
-    required this.currentPage,
-    required this.totalPages,
-    required this.isBookmarked,
-    required this.isBrightnessOpen,
-    required this.brightness,
-    required this.isHifzActive,
-    required this.isUrdu,
-    required this.onBookmarkTap,
-    required this.onBrightnessTap,
-    required this.onBrightnessChanged,
-    required this.onPageJumpTap,
-    required this.onThemeCycleTap,
-    required this.onHifzVeilTap,
-  });
-
-  final HafiziPageColors colors;
-  final int currentPage;
-  final int totalPages;
-  final bool isBookmarked;
-  final bool isBrightnessOpen;
-  final double brightness;
-  final bool isHifzActive;
-  final bool isUrdu;
-  final VoidCallback onBookmarkTap;
-  final VoidCallback onBrightnessTap;
-  final ValueChanged<double> onBrightnessChanged;
-  final VoidCallback onPageJumpTap;
-  final VoidCallback onThemeCycleTap;
-  final VoidCallback onHifzVeilTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDarkBg = colors.background.computeLuminance() < 0.5;
-    final pillBg = isDarkBg
-        ? const Color(0xEB151D1A)
-        : const Color(0xF5FFFFFF);
-    final border = colors.text.withValues(alpha: isDarkBg ? 0.14 : 0.09);
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      height: 46,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      decoration: BoxDecoration(
-        color: pillBg,
-        borderRadius: BorderRadius.circular(HubSpacing.radiusPill),
-        border: Border.all(color: border, width: 0.9),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDarkBg ? 0.35 : 0.08),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: isBrightnessOpen
-          ? Row(
-              children: [
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: PhosphorIcon(
-                    PhosphorIcons.sunDim,
-                    size: 18,
-                    color: colors.text.withValues(alpha: 0.7),
-                  ),
-                  onPressed: () => onBrightnessChanged(brightness - 0.1),
-                ),
-                Expanded(
-                  child: SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      trackHeight: 3,
-                      thumbShape:
-                          const RoundSliderThumbShape(enabledThumbRadius: 6.5),
-                    ),
-                    child: Slider(
-                      value: brightness,
-                      min: 0.35,
-                      max: 1.0,
-                      activeColor: colors.accent,
-                      inactiveColor: colors.text.withValues(alpha: 0.14),
-                      onChanged: onBrightnessChanged,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: PhosphorIcon(
-                    PhosphorIcons.sunFill,
-                    size: 18,
-                    color: colors.accent,
-                  ),
-                  onPressed: () => onBrightnessChanged(brightness + 0.1),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    Icons.check_rounded,
-                    size: 18,
-                    color: colors.accent,
-                  ),
-                  onPressed: onBrightnessTap,
-                ),
-              ],
-            )
-          : Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _DockIconButton(
-                  icon: isBookmarked
-                      ? PhosphorIcons.bookmarkSimpleFill
-                      : PhosphorIcons.bookmarkSimple,
-                  isActive: isBookmarked,
-                  colors: colors,
-                  tooltip: isUrdu ? 'نشانی' : 'Bookmark',
-                  onTap: onBookmarkTap,
-                ),
-                _DockIconButton(
-                  icon: PhosphorIcons.sunDimBold,
-                  isActive: false,
-                  colors: colors,
-                  tooltip: isUrdu ? 'روشنی' : 'Brightness',
-                  onTap: onBrightnessTap,
-                ),
-                HubTouchFeedback(
-                  onTap: onPageJumpTap,
-                  borderRadius: BorderRadius.circular(16),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: colors.accent.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Text(
-                      '${currentPage.toLocalizedNumber(context)} / ${totalPages.toLocalizedNumber(context)}',
-                      style: TextStyle(
-                        fontFamily: 'Urbanist',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: colors.text,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                ),
-                _DockIconButton(
-                  key: const ValueKey('sixteen-line-display-settings-action'),
-                  icon: PhosphorIcons.paletteBold,
-                  isActive: false,
-                  colors: colors,
-                  tooltip: isUrdu ? 'تھیمز اور آواز' : 'Themes & Sound',
-                  onTap: onThemeCycleTap,
-                ),
-                _DockIconButton(
-                  icon: isHifzActive
-                      ? PhosphorIcons.eyeSlashFill
-                      : PhosphorIcons.eye,
-                  isActive: isHifzActive,
-                  colors: colors,
-                  tooltip: isUrdu ? 'حفظ موڈ' : 'Hifz Veil',
-                  onTap: onHifzVeilTap,
-                ),
-              ],
-            ),
-    );
-  }
-}
-
-class _DockIconButton extends StatelessWidget {
-  const _DockIconButton({
-    super.key,
-    required this.icon,
-    required this.isActive,
-    required this.colors,
-    required this.tooltip,
-    required this.onTap,
-  });
-
-  final PhosphorIconData icon;
-  final bool isActive;
-  final HafiziPageColors colors;
-  final String tooltip;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tooltip,
-      visualDensity: VisualDensity.compact,
-      onPressed: onTap,
-      icon: PhosphorIcon(
-        icon,
-        size: 19,
-        color: isActive
-            ? colors.accent
-            : colors.text.withValues(alpha: 0.72),
-      ),
     );
   }
 }
@@ -1080,7 +577,7 @@ class _SwipeReaderState extends State<_SwipeReader> {
                   ink: 0.12,
                   shadow: 0.85,
                   maxRadius: 56,
-                  duration: const Duration(milliseconds: 420),
+                  duration: const Duration(milliseconds: 380),
                   enableGestures: _canTurn,
                   onPageChanged: (curlIndex) {
                     final pageIdx = _fromCurlIndex(curlIndex);

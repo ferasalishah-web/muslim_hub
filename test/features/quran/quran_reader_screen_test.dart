@@ -166,7 +166,7 @@ void main() {
         container.read(quranAudioControllerProvider.notifier)
             as _TestDetailsAudioController;
 
-    await tester.tap(find.text('Recite Surah').first);
+    await tester.tap(find.text('Play Audio').first);
     await tester.pump();
 
     expect(controller.requestedJuzNumber, 1);
@@ -331,6 +331,43 @@ void main() {
     final args = route?.settings.arguments as SacredShareStudioArgs?;
     expect(args?.surahNumber, 2);
     expect(args?.ayahNumber, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('renders inline golden Ayah rosette with Arabic-Indic numeral', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(preferences),
+          quranDataProvider.overrideWith(
+            (ref) async => QuranData(surah: surahs),
+          ),
+          surahInfoProvider.overrideWith((ref) => surahInfos),
+          quranEditionTextProvider.overrideWith((ref, key) async => const {}),
+          quranViewSettingsNotifierProvider.overrideWith(
+            _TestQuranViewSettingsNotifier.new,
+          ),
+          quranAudioControllerProvider.overrideWith(
+            _TestDetailsAudioController.new,
+          ),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: QuranReaderScreen(args: JuzQuranDetailArgs(Juz.first, ayahs)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('ayah_rosette_1')), findsOneWidget);
+    expect(find.text('١'), findsOneWidget);
+    expect(find.textContaining('﴿'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

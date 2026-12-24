@@ -406,7 +406,7 @@ class QuranViewSettings {
   }
 
   static const QuranViewSettings defaultSettings = QuranViewSettings(
-    arabicFontSize: 28,
+    arabicFontSize: 32,
     translationFontSize: 16,
     transliterationFontSize: 14,
     showTranslation: true,
@@ -438,9 +438,7 @@ class QuranViewSettings {
           defaultSettings.translationEditionId,
       transliterationEditionId: map['transliterationEditionId'] as String? ??
           defaultSettings.transliterationEditionId,
-      arabicFontFamily: HubTypography.resolveArabicFontFamily(
-        map['arabicFontFamily'] as String?,
-      ),
+      arabicFontFamily: HubTypography.indopakFontFamily,
       translationFontFamily: map['translationFontFamily'] as String? ??
           defaultSettings.translationFontFamily,
       viewMode: map['viewMode'] != null

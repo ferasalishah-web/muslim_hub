@@ -1,7 +1,7 @@
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:muslim_hub/core/design_system/hub_design_system.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:muslim_hub/core/providers/app_settings_notifier.dart';
 import 'package:muslim_hub/core/navigation/analytics_screen_names.dart';
 import 'package:muslim_hub/core/navigation/app_routes.dart';
@@ -11,29 +11,21 @@ import 'package:muslim_hub/data/models/user_location.dart';
 import 'package:muslim_hub/data/providers/shared_prefs_provider.dart';
 import 'package:muslim_hub/data/services/analytics_service.dart';
 import 'package:muslim_hub/l10n/app_localization_ext.dart';
-import 'package:muslim_hub/features/prayer_times/presentation/screens/calculation_method_screen.dart';
-import 'package:muslim_hub/features/calendar/presentation/screens/hijri_correction_screen.dart';
-import 'package:muslim_hub/features/prayer_times/presentation/screens/juristic_method_screen.dart';
+import 'package:muslim_hub/features/calendar/presentation/widgets/ramadan_setup_sheet.dart';
 import 'package:muslim_hub/features/settings/presentation/screens/language_screen.dart';
 import 'package:muslim_hub/features/prayer_times/presentation/screens/location_screen.dart';
 import 'package:muslim_hub/features/settings/presentation/widgets/settings_palette.dart';
 import 'package:muslim_hub/features/settings/presentation/widgets/settings_picker.dart';
+import 'package:muslim_hub/features/settings/presentation/widgets/settings_picker_sheets.dart';
 import 'package:muslim_hub/features/settings/presentation/screens/theme_screen.dart';
 import 'package:muslim_hub/features/prayer_times/application/prayer_times_settings.dart';
 import 'package:muslim_hub/features/prayer_times/presentation/screens/prayer_notification_settings_screen.dart';
-import 'package:muslim_hub/features/prayer_times/presentation/screens/time_format_screen.dart';
 import 'package:muslim_hub/features/prayer_times/application/user_location_notifier.dart';
 import 'package:muslim_hub/features/quran/application/quran_audio_controller.dart';
 import 'package:muslim_hub/features/quran/presentation/widgets/quran_player_layout.dart';
-import 'package:muslim_hub/core/components/hub_app_bar.dart';
-import 'package:muslim_hub/core/components/hub_dialog.dart';
-import 'package:muslim_hub/core/components/hub_toast.dart';
 import 'package:muslim_hub/core/components/motion/hub_overscroll_elastic.dart';
 import 'package:muslim_hub/core/components/motion/hub_staggered_entrance.dart';
-import 'package:muslim_hub/core/services/in_app_review_service.dart';
-import 'package:muslim_hub/core/theme/app_colors.dart';
 import 'package:muslim_hub/core/theme/hub_physics.dart';
-import 'package:muslim_hub/core/theme/hub_spacing.dart';
 import 'package:muslim_hub/features/settings/presentation/widgets/settings_share_hero_card.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -105,7 +97,7 @@ class SettingsScreen extends ConsumerWidget {
         context.loc.general,
         [
           _SettingsCardData(
-            icon: Icons.translate_outlined,
+            icon: HubIcons.language,
             title: context.loc.language,
             value:
                 languageLabelFor(context, selectedLanguageId) ??
@@ -115,18 +107,11 @@ class SettingsScreen extends ConsumerWidget {
                 },
             onTap: () {
               analyticsService.logSettingsLanguageScreenOpened();
-              Navigator.of(context).push(
-                HubPageRoute<void>(
-                  settings: const RouteSettings(
-                    name: AnalyticsScreenNames.language,
-                  ),
-                  builder: (context) => const LanguageScreen(),
-                ),
-              );
+              showLanguageSheet(context);
             },
           ),
           _SettingsCardData(
-            icon: Icons.explore_outlined,
+            icon: HubIcons.location,
             title: context.loc.location,
             value: _locationLabel(context, userLocation),
             disableSubtitleTextScaling: true,
@@ -143,26 +128,19 @@ class SettingsScreen extends ConsumerWidget {
             },
           ),
           _SettingsCardData(
-            icon: Icons.palette_outlined,
+            icon: HubIcons.theme,
             title: context.loc.appTheme,
             value: themeModeLabel(context, settingsState.themeMode),
             onTap: () {
               analyticsService.logSettingsThemeScreenOpened();
-              Navigator.of(context).push(
-                HubPageRoute<void>(
-                  settings: const RouteSettings(
-                    name: AnalyticsScreenNames.theme,
-                  ),
-                  builder: (context) => const ThemeScreen(),
-                ),
-              );
+              showThemeSheet(context);
             },
           ),
           _SettingsCardData(
-            icon: CupertinoIcons.hand_draw,
-            title: language == AppLanguage.ur ? 'لمسی ردعمل (ہَیپٹک)' : 'Haptic Feedback',
+            icon: HubIcons.haptics,
+            title: language == AppLanguage.ur ? 'ٹچ وائبریشن' : 'Haptic Feedback',
             subtitle: language == AppLanguage.ur
-                ? 'بٹنز اور تسبیح پر وائبریشن فیڈبیک'
+                ? 'بٹنز اور تسبیح پر ہلکا وائبریشن'
                 : 'Tactile vibration on taps & Dhikr',
             switchValue: hapticEnabled,
             onSwitchChanged: (val) =>
@@ -171,64 +149,59 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
       (
-        context.loc.settingsSectionPrayer,
+        language == AppLanguage.ur ? 'نماز' : 'Prayer',
         [
           _SettingsCardData(
-            icon: CupertinoIcons.clock,
+            icon: HubIcons.calculationMethod,
             title: context.loc.calculationMethod,
             value: prayerSettings.prayerCalcMethod.getLabel(context),
             onTap: () {
               analyticsService.logSettingsCalculationScreenOpened();
-              Navigator.of(context).push(
-                HubPageRoute<void>(
-                  settings: const RouteSettings(
-                    name: AnalyticsScreenNames.calculationMethod,
-                  ),
-                  builder: (context) => const CalculationMethodScreen(),
-                ),
-              );
+              showCalculationMethodSheet(context);
             },
           ),
           _SettingsCardData(
-            icon: Icons.layers_outlined,
+            icon: HubIcons.kaaba,
             title: context.loc.juristicMethod,
             value: prayerSettings.asrCalculationMethod.getLabel(context),
             onTap: () {
               analyticsService.logSettingsJuristicScreenOpened();
-              Navigator.of(context).push(
-                HubPageRoute<void>(
-                  settings: const RouteSettings(
-                    name: AnalyticsScreenNames.juristicMethod,
-                  ),
-                  builder: (context) => const JuristicMethodScreen(),
-                ),
-              );
+              showJuristicMethodSheet(context);
             },
           ),
           _SettingsCardData(
-            icon: CupertinoIcons.calendar,
+            icon: HubIcons.location,
+            title: context.loc.highLatitudeRule,
+            value: prayerSettings.highLatitudeAdjustment.getLabel(context),
+            onTap: () => showHighLatitudeRuleSheet(context),
+          ),
+          _SettingsCardData(
+            icon: HubIcons.calendar,
             title: context.loc.hijriCorrection,
             value: settingsState.hijriCorrection.getLabel(context),
             onTap: () {
               analyticsService.logSettingsHijriCorrectionScreenOpened();
-              Navigator.of(context).push(
-                HubPageRoute<void>(
-                  settings: const RouteSettings(
-                    name: AnalyticsScreenNames.hijriCorrection,
-                  ),
-                  builder: (context) => const HijriCorrectionScreen(),
-                ),
-              );
+              showHijriCorrectionSheet(context);
             },
           ),
           _SettingsCardData(
-            icon: Icons.schedule_outlined,
+            icon: HubIcons.timings,
             title: context.loc.timeFormat,
             value: prayerSettings.timeFormat.getLabel(context),
-            onTap: () => showTimeFormatScreen(context),
+            onTap: () => showTimeFormatSheet(context),
           ),
           _SettingsCardData(
-            icon: Icons.notifications_none_outlined,
+            icon: HubIcons.ramadan,
+            title: language == AppLanguage.ur
+                ? 'رمضان کی تیاری'
+                : 'Ramadan Setup',
+            subtitle: language == AppLanguage.ur
+                ? 'سحری، افطار اور کیلنڈر کی ترتیب'
+                : 'Suhoor, Iftar and calendar preferences',
+            onTap: () => showRamadanSetupSheet(context),
+          ),
+          _SettingsCardData(
+            icon: HubIcons.notifications,
             title: context.loc.notification,
             subtitle: language == AppLanguage.ur
                 ? 'نماز کی یاددہانی اور اطلاع کی ترتیب'
@@ -248,7 +221,7 @@ class SettingsScreen extends ConsumerWidget {
         context.loc.quran,
         [
           _SettingsCardData(
-            icon: Icons.menu_book_outlined,
+            icon: HubIcons.quran,
             title: context.loc.quranViewSettings,
             subtitle: language == AppLanguage.ur
                 ? 'خط، سائز، ترجمہ اور تلاوت کی ترتیبات'
@@ -260,71 +233,23 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
       (
-        language == AppLanguage.ur ? 'اسٹوریج اور سسٹم' : 'Storage & System',
+        language == AppLanguage.ur ? 'اسٹوریج' : 'Storage',
         [
           _SettingsCardData(
-            icon: Icons.cleaning_services_outlined,
-            title: language == AppLanguage.ur ? 'اسٹوریج اور کیشے' : 'Storage & Cache',
+            icon: HubIcons.clearCache,
+            title: language == AppLanguage.ur ? 'کیشے صاف کریں' : 'Clear Cache',
             subtitle: language == AppLanguage.ur
                 ? 'عارضی فائلیں اور آڈیو کیشے صاف کریں'
                 : 'Clear cached Quran audio to free storage',
-            onTap: () {
-              HubDialog.show<void>(
-                context: context,
-                icon: Icon(
-                  Icons.cleaning_services_rounded,
-                  color: HubColors.sagePrimary,
-                  size: 28,
-                ),
-                title: language == AppLanguage.ur ? 'کیشے صاف کریں؟' : 'Clear Storage Cache?',
-                content: Text(
-                  language == AppLanguage.ur
-                      ? 'یہ عارضی ڈیٹا اور کیشے کو صاف کر کے جگہ خالی کرے گا۔'
-                      : 'This will remove temporary audio and cache to free up device storage without affecting your bookmarks.',
-                  style: const TextStyle(fontSize: 14, height: 1.4),
-                ),
-                actions: [
-                  OutlinedButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(context.loc.cancel),
-                  ),
-                  FilledButton(
-                    onPressed: () async {
-                      Navigator.of(context).pop();
-                      try {
-                        final tempDir = await getTemporaryDirectory();
-                        if (tempDir.existsSync()) {
-                          tempDir.deleteSync(recursive: true);
-                        }
-                      } catch (_) {}
-                      if (context.mounted) {
-                        showHubToast(
-                          context,
-                          language == AppLanguage.ur
-                              ? 'کیشے کامیابی سے صاف ہو گیا'
-                              : 'Storage cache cleared successfully',
-                        );
-                      }
-                    },
-                    style: FilledButton.styleFrom(
-                      backgroundColor: HubColors.sagePrimary,
-                      foregroundColor: Colors.white,
-                    ),
-                    child: Text(
-                      language == AppLanguage.ur ? 'صاف کریں' : 'Clear Now',
-                    ),
-                  ),
-                ],
-              );
-            },
+            onTap: () => showClearCacheSheet(context),
           ),
         ],
       ),
       (
-        language == AppLanguage.ur ? 'معاونت اور رابطہ' : 'Support & Feedback',
+        language == AppLanguage.ur ? 'معاونت' : 'Support',
         [
           _SettingsCardData(
-            icon: Icons.mail_outline_rounded,
+            icon: HubIcons.feedback,
             title: language == AppLanguage.ur ? 'رائے اور تجاویز' : 'Feedback',
             subtitle: 'ferasalishah@gmail.com',
             onTap: () async {
@@ -337,7 +262,7 @@ class SettingsScreen extends ConsumerWidget {
             },
           ),
           _SettingsCardData(
-            icon: Icons.privacy_tip_outlined,
+            icon: HubIcons.privacy,
             title: context.loc.privacyPolicy,
             subtitle: 'smartailabs.site/privacy-policy',
             onTap: () async {
@@ -346,22 +271,36 @@ class SettingsScreen extends ConsumerWidget {
             },
           ),
           _SettingsCardData(
-            icon: Icons.star_border_rounded,
+            icon: HubIcons.rate,
             title: context.loc.rateThisApp,
             subtitle: context.loc.rateThisAppSubtitle,
-            onTap: () async {
-              analyticsService.logSettingsRateAppTapped();
-              await InAppReviewService.instance.openStoreReview();
-            },
+            onTap: () => showRateAppSheet(context),
           ),
           _SettingsCardData(
-            icon: Icons.tag_rounded,
-            title: context.loc.version,
-            value: packageInfo.version,
-            onTap: () => Navigator.of(context).pushNamed(AppRoutes.version),
+            icon: HubIcons.credits,
+            title: language == AppLanguage.ur ? 'کریڈٹس' : 'Credits',
+            subtitle: language == AppLanguage.ur
+                ? 'ٹیم سازین (رفیق)، قرآنی خطاطی اور اوپن سورس فونٹس'
+                : 'Team Sazen (Rafeeq), Quranic calligraphy & open-source fonts',
+            onTap: () => showCreditsSheet(context),
           ),
         ],
       ),
+      if (kDebugMode)
+        (
+          language == AppLanguage.ur ? 'ڈویلپر' : 'Developer',
+          [
+            _SettingsCardData(
+              icon: HubIcons.theme,
+              title: 'Developer QA Gallery',
+              subtitle: 'Sheets, dialogs, toasts & seasonal event previews',
+              value: 'DEBUG',
+              onTap: () => Navigator.of(context).pushNamed(
+                AppRoutes.developerPanel,
+              ),
+            ),
+          ],
+        ),
     ];
 
     return Scaffold(
@@ -396,9 +335,10 @@ class SettingsScreen extends ConsumerWidget {
                       child: SettingsShareHeroCard(),
                     ),
                   ),
-                  const SizedBox(height: HubSpacing.xl),
+                  const SizedBox(height: HubSpacing.sectionGap),
                   for (final (index, (title, cards)) in sections.indexed) ...[
-                    if (index > 0) const SizedBox(height: HubSpacing.xl),
+                    if (index > 0)
+                      const SizedBox(height: HubSpacing.sectionGap),
                     HubStaggeredEntrance(
                       index: index + 1,
                       child: Column(
@@ -406,22 +346,26 @@ class SettingsScreen extends ConsumerWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           _SettingsSectionTitle(title: title, palette: palette),
-                          const SizedBox(height: HubSpacing.xs),
-                          for (final (cardIndex, data) in cards.indexed) ...[
-                            if (cardIndex > 0) const SizedBox(height: HubSpacing.xs),
-                            SettingsCard(
-                              icon: data.icon,
-                              title: data.title,
-                              subtitle: data.subtitle,
-                              value: data.value,
-                              disableSubtitleTextScaling:
-                                  data.disableSubtitleTextScaling,
-                              palette: palette,
-                              onTap: data.onTap,
-                              switchValue: data.switchValue,
-                              onSwitchChanged: data.onSwitchChanged,
-                            ),
-                          ],
+                          const SizedBox(height: HubSpacing.sectionHeaderGap),
+                          SettingsGroupCard(
+                            palette: palette,
+                            children: [
+                              for (final (cardIndex, data) in cards.indexed)
+                                SettingsTile(
+                                  icon: data.icon,
+                                  title: data.title,
+                                  subtitle: data.subtitle,
+                                  value: data.value,
+                                  disableSubtitleTextScaling:
+                                      data.disableSubtitleTextScaling,
+                                  palette: palette,
+                                  onTap: data.onTap,
+                                  switchValue: data.switchValue,
+                                  onSwitchChanged: data.onSwitchChanged,
+                                  showDivider: cardIndex < cards.length - 1,
+                                ),
+                            ],
+                          ),
                         ],
                       ),
                     ),
@@ -436,7 +380,6 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-/// Matches the section titles on the home screen with refined tracking.
 class _SettingsSectionTitle extends StatelessWidget {
   const _SettingsSectionTitle({required this.title, required this.palette});
 
@@ -445,18 +388,9 @@ class _SettingsSectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(start: HubSpacing.xxs, bottom: 2),
-      child: Text(
-        title,
-        style: TextStyle(
-          color: palette.subtitle.withValues(alpha: 0.8),
-          fontFamily: 'Urbanist',
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.3,
-        ),
-      ),
+    return HubSectionHeader(
+      title: title,
+      padding: const EdgeInsetsDirectional.only(start: HubSpacing.xxs),
     );
   }
 }

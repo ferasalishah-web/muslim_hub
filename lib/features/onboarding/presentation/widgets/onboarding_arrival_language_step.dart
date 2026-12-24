@@ -1,23 +1,31 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:muslim_hub/core/components/cards/hub_selection_card.dart';
+import 'package:muslim_hub/core/components/hub_segmented_tab_bar.dart';
 import 'package:muslim_hub/core/components/scrollable_column.dart';
 import 'package:muslim_hub/core/constants/app_branding.dart';
+import 'package:muslim_hub/core/design_system/hub_design_system.dart';
 import 'package:muslim_hub/core/providers/app_settings_notifier.dart';
 import 'package:muslim_hub/core/theme/hub_physics.dart';
 import 'package:muslim_hub/core/typography/localized_font.dart';
+import 'package:muslim_hub/core/utils/test_environment.dart';
 import 'package:muslim_hub/features/settings/presentation/widgets/settings_palette.dart';
 
+/// Step 1: Seamless Welcome Hero (gliding from SplashScreen), illuminated
+/// Bismillah, and live Language + Appearance controls in Muslim Hub's Warm
+/// Obsidian Ink & Illuminated Antique Gold design language.
 class OnboardingWelcomeStep extends ConsumerStatefulWidget {
-  final SettingsPalette palette;
-  final bool isDark;
-  final bool isUrdu;
-
   const OnboardingWelcomeStep({
     super.key,
     required this.palette,
     required this.isDark,
     required this.isUrdu,
   });
+
+  final SettingsPalette palette;
+  final bool isDark;
+  final bool isUrdu;
 
   @override
   ConsumerState<OnboardingWelcomeStep> createState() =>
@@ -45,55 +53,62 @@ class _OnboardingWelcomeStepState extends ConsumerState<OnboardingWelcomeStep>
 
   @override
   Widget build(BuildContext context) {
-    final language = ref.watch(appSettingsNotifierProvider).language;
-    final isEn = language == AppLanguage.en;
+    final settings = ref.watch(appSettingsNotifierProvider);
+    final isEn = settings.language == AppLanguage.en;
     final isDark = widget.isDark;
     final isUrdu = widget.isUrdu;
-    final palette = widget.palette;
-    final accent = isDark ? const Color(0xFF34D399) : const Color(0xFF047857);
+    final fontFamily = localizedFontFamily(context);
+    final gold = HubColors.goldIcon(isDark);
+
+    final themeIndex = switch (settings.themeMode) {
+      ThemeMode.system => 0,
+      ThemeMode.light => 1,
+      ThemeMode.dark => 2,
+    };
 
     return ScrollableColumn(
       key: const ValueKey('step_welcome'),
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
       physics: kHubScrollPhysics,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 8),
-        // Upper Hero Stage: Breathing halo + Crest
+        // 1. Hero Crest Stage (seamless glide from SplashScreen)
         SizedBox(
-          height: 168,
+          height: 146,
           child: Center(
             child: AnimatedBuilder(
               animation: _haloController,
               builder: (_, child) {
-                final scale = 0.94 + (_haloController.value * 0.08);
+                final scale = 0.95 + (_haloController.value * 0.06);
                 return Stack(
                   alignment: Alignment.center,
                   children: [
                     Transform.scale(
                       scale: scale,
                       child: Container(
-                        width: 164,
-                        height: 164,
+                        width: 142,
+                        height: 142,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           gradient: RadialGradient(
                             colors: [
-                              accent.withValues(alpha: isDark ? 0.24 : 0.16),
-                              accent.withValues(alpha: 0.0),
+                              HubColors.goldAccent.withValues(
+                                alpha: isDark ? 0.20 : 0.14,
+                              ),
+                              HubColors.goldAccent.withValues(alpha: 0.0),
                             ],
                           ),
                         ),
                       ),
                     ),
                     Container(
-                      width: 120,
-                      height: 120,
+                      width: 108,
+                      height: 108,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: accent.withValues(alpha: isDark ? 0.22 : 0.16),
-                          width: 1,
+                          color: HubColors.goldBorder(isDark),
+                          width: 1.0,
                         ),
                       ),
                     ),
@@ -101,269 +116,165 @@ class _OnboardingWelcomeStepState extends ConsumerState<OnboardingWelcomeStep>
                   ],
                 );
               },
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(22),
-                  boxShadow: [
-                    BoxShadow(
-                      color: accent.withValues(alpha: 0.26),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
+              child: Hero(
+                tag: 'muslim_hub_emblem',
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(
+                      color: HubColors.goldBorder(isDark),
+                      width: 1.0,
                     ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(22),
-                  child: Image.asset(
-                    AppBranding.appIcon,
-                    width: 72,
-                    height: 72,
-                    fit: BoxFit.cover,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 6),
-
-        // Illuminated Bismillah Calligraphic Ornament
-        Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.04)
-                  : Colors.white.withValues(alpha: 0.72),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: (isDark
-                        ? const Color(0xFFD4AF37)
-                        : const Color(0xFFB48A2C))
-                    .withValues(alpha: 0.30),
-              ),
-              boxShadow: isDark
-                  ? const []
-                  : [
+                    boxShadow: [
                       BoxShadow(
-                        color: accent.withValues(alpha: 0.06),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
+                        color: Colors.black.withValues(
+                          alpha: isDark ? 0.36 : 0.10,
+                        ),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
                       ),
                     ],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.auto_awesome,
-                  size: 11,
-                  color: isDark
-                      ? const Color(0xFFD4AF37)
-                      : const Color(0xFFB48A2C),
-                ),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: ShaderMask(
-                    shaderCallback: (bounds) => LinearGradient(
-                      colors: isDark
-                          ? const [
-                              Color(0xFF6EE7B7),
-                              Color(0xFFF3D078),
-                              Color(0xFF6EE7B7),
-                            ]
-                          : const [
-                              Color(0xFF047857),
-                              Color(0xFF9A6F18),
-                              Color(0xFF047857),
-                            ],
-                    ).createShader(bounds),
-                    child: const Text(
-                      'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
-                      textDirection: TextDirection.rtl,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'Kitab',
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                        height: 1.35,
-                      ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(21),
+                    child: Image.asset(
+                      AppBranding.appIcon,
+                      width: 72,
+                      height: 72,
+                      fit: BoxFit.cover,
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
-                Icon(
-                  Icons.auto_awesome,
-                  size: 11,
-                  color: isDark
-                      ? const Color(0xFFD4AF37)
-                      : const Color(0xFFB48A2C),
-                ),
-              ],
+              ),
             ),
           ),
         ),
-        const SizedBox(height: 20),
 
-        // Editorial Lower Copy
-        Text(
-          isUrdu ? 'خوش آمدید' : 'Welcome to Muslim Hub',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: palette.title,
-            fontFamily: localizedFontFamily(context),
-            fontSize: 26,
-            fontWeight: FontWeight.w800,
-            height: isUrdu ? 1.45 : 1.15,
-            letterSpacing: isUrdu ? 0 : -0.5,
+        // 2. Quiet Illuminated Bismillah in DigitalKhattIndoPak
+        Center(
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Text(
+              'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: HubTypography.arabicFontFamily,
+                fontFamilyFallback: HubTypography.arabicFontFallback,
+                fontSize: 19,
+                height: 1.6,
+                color: gold,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 8),
+
+        // 3. Editorial Headline & Concise Promise
         Text(
-          isUrdu
-              ? 'قرآن، نماز اور قبلہ کے لیے ایک پرسکون اور باوقار ساتھی۔'
-              : 'A quiet sanctuary for your daily Quran, prayers & Qibla.',
+          isUrdu ? 'مسلم ہب میں خوش آمدید' : 'Welcome to Muslim Hub',
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: palette.subtitle,
-            fontFamily: localizedFontFamily(context),
-            fontSize: 14.5,
-            height: isUrdu ? 1.6 : 1.45,
+            fontFamily: fontFamily,
+            fontSize: isUrdu ? 26 : 26,
+            fontWeight: FontWeight.w800,
+            letterSpacing: isUrdu ? 0 : -0.45,
+            height: isUrdu ? 1.4 : 1.15,
+            color: HubColors.textPrimary(isDark),
           ),
         ),
-        const SizedBox(height: 28),
-
-        // Clean Segmented Pill Language Switcher (zero radio circles)
-        Container(
-          padding: const EdgeInsets.all(5),
-          decoration: BoxDecoration(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.06)
-                : Colors.black.withValues(alpha: 0.045),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.black.withValues(alpha: 0.06),
-            ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: _LanguagePill(
-                  key: const ValueKey('lang_en'),
-                  label: 'English',
-                  code: 'EN',
-                  selected: isEn,
-                  isDark: isDark,
-                  accent: accent,
-                  onTap: () => ref
-                      .read(appSettingsNotifierProvider.notifier)
-                      .setLanguage(AppLanguage.en),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: _LanguagePill(
-                  key: const ValueKey('lang_ur'),
-                  label: 'اردو',
-                  code: 'UR',
-                  fontFamily: urduFontFamily,
-                  selected: !isEn,
-                  isDark: isDark,
-                  accent: accent,
-                  onTap: () => ref
-                      .read(appSettingsNotifierProvider.notifier)
-                      .setLanguage(AppLanguage.ur),
-                ),
-              ),
-            ],
+        const SizedBox(height: 6),
+        Text(
+          isUrdu
+              ? 'نماز، قرآن، قبلہ اور اذکار کا پرسکون روزمرہ ساتھی'
+              : 'Your calm daily sanctuary for Prayer, Quran & Dhikr.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontFamily: fontFamily,
+            fontSize: 13.5,
+            height: isUrdu ? 1.5 : 1.4,
+            color: HubColors.textSecondary(isDark),
           ),
         ),
-      ],
-    );
-  }
-}
+        const SizedBox(height: 22),
 
-class _LanguagePill extends StatelessWidget {
-  final String label;
-  final String code;
-  final String? fontFamily;
-  final bool selected;
-  final bool isDark;
-  final Color accent;
-  final VoidCallback onTap;
-
-  const _LanguagePill({
-    super.key,
-    required this.label,
-    required this.code,
-    this.fontFamily,
-    required this.selected,
-    required this.isDark,
-    required this.accent,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final bg = selected
-        ? (isDark ? const Color(0xFF13261F) : Colors.white)
-        : Colors.transparent;
-
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: selected
-                ? accent.withValues(alpha: 0.55)
-                : Colors.transparent,
-            width: 1.2,
-          ),
-          boxShadow: selected && !isDark
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.06),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ]
-              : const [],
+        // 4. Live Language Selector (English / اردو)
+        HubSectionHeader(
+          title: isUrdu ? 'زبان منتخب کریں' : 'Choose Language',
+          padding: const EdgeInsets.symmetric(horizontal: 4),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        const SizedBox(height: HubSpacing.sectionHeaderGap),
+        Row(
           children: [
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: fontFamily ?? localizedFontFamily(context),
-                  fontSize: 15,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  color: selected
-                      ? accent
-                      : (isDark ? Colors.white60 : Colors.black54),
+            Expanded(
+              child: HubSelectionCard(
+                key: const ValueKey('onboarding_lang_en'),
+                isSelected: isEn,
+                onTap: () {
+                  if (!isTestBinding) HapticFeedback.selectionClick();
+                  ref
+                      .read(appSettingsNotifierProvider.notifier)
+                      .setLanguage(AppLanguage.en);
+                },
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 13,
                 ),
+                title: 'English',
+                subtitle: 'Default',
+                titleFontFamily: 'Urbanist',
+                subtitleFontFamily: 'Urbanist',
               ),
             ),
-            if (selected) ...[
-              const SizedBox(width: 6),
-              Icon(Icons.check_circle_rounded, size: 16, color: accent),
-            ],
+            const SizedBox(width: 10),
+            Expanded(
+              child: HubSelectionCard(
+                key: const ValueKey('onboarding_lang_ur'),
+                isSelected: !isEn,
+                onTap: () {
+                  if (!isTestBinding) HapticFeedback.selectionClick();
+                  ref
+                      .read(appSettingsNotifierProvider.notifier)
+                      .setLanguage(AppLanguage.ur);
+                },
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 13,
+                ),
+                title: 'اردو',
+                subtitle: 'Urdu',
+                titleFontFamily: urduFontFamily,
+                subtitleFontFamily: 'Urbanist',
+              ),
+            ),
           ],
         ),
-      ),
+
+        const SizedBox(height: 18),
+
+        // 5. Live Appearance Selector (System / Light / Dark)
+        HubSectionHeader(
+          title: isUrdu ? 'تھیم کا انداز' : 'Appearance',
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+        ),
+        const SizedBox(height: HubSpacing.sectionHeaderGap),
+        HubSegmentedTabBar(
+          items: [
+            isUrdu ? 'سسٹم' : 'System',
+            isUrdu ? 'لائٹ' : 'Light',
+            isUrdu ? 'ڈارک' : 'Dark',
+          ],
+          selectedIndex: themeIndex,
+          onTabSelected: (index) {
+            if (!isTestBinding) HapticFeedback.selectionClick();
+            final mode = switch (index) {
+              1 => ThemeMode.light,
+              2 => ThemeMode.dark,
+              _ => ThemeMode.system,
+            };
+            ref.read(appSettingsNotifierProvider.notifier).setThemeMode(mode);
+          },
+        ),
+      ],
     );
   }
 }

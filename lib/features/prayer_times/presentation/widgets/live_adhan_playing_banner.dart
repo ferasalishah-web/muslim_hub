@@ -65,12 +65,12 @@ class _LiveAdhanPlayingBannerState extends ConsumerState<LiveAdhanPlayingBanner>
                       : const Color(0xFFE8F5E9),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: const Color(0xFF047857).withValues(alpha: 0.45),
+                    color: const Color(0xFF9A762A).withValues(alpha: 0.45),
                     width: 1.5,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF047857).withValues(alpha: 0.14),
+                      color: const Color(0xFF9A762A).withValues(alpha: 0.14),
                       blurRadius: 16,
                       offset: const Offset(0, 4),
                     ),
@@ -91,12 +91,12 @@ class _LiveAdhanPlayingBannerState extends ConsumerState<LiveAdhanPlayingBanner>
                           height: 40,
                           decoration: BoxDecoration(
                             color:
-                                const Color(0xFF047857).withValues(alpha: 0.2),
+                                const Color(0xFF9A762A).withValues(alpha: 0.2),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
                             Icons.volume_up_rounded,
-                            color: Color(0xFF047857),
+                            color: Color(0xFF9A762A),
                             size: 22,
                           ),
                         ),

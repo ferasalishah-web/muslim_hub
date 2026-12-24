@@ -43,6 +43,12 @@ class HubSpacing {
   /// 24.0 dp - Major card separation, hero bottom margin
   static const double xl = 24.0;
 
+  /// 24.0 dp - Canonical breathing space before a new HubSectionHeader (2.4x proximity ratio)
+  static const double sectionGap = xl;
+
+  /// 10.0 dp - Canonical gap between a HubSectionHeader and its first card/list
+  static const double sectionHeaderGap = smCompact;
+
   /// 32.0 dp - Large section divider, header top margin
   static const double xxl = 32.0;
 

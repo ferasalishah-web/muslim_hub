@@ -1,16 +1,21 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:muslim_hub/core/components/hub_bottom_sheet.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
 import 'package:muslim_hub/core/theme/hub_spacing.dart';
 import 'package:muslim_hub/core/typography/localized_font.dart';
 
-/// World-class glassmorphic modal dialog with frosted blur backdrop and
-/// smooth spring animations. Proprietary to Muslim Hub.
+/// Unified modal presentation for Muslim Hub.
+///
+/// Follows the app-wide Bottom-Sheet-First design language: [HubDialog.show]
+/// slides up cleanly from the bottom via [HubBottomSheet] with Muslim Hub's
+/// tactile spring-jump entrance, minimal title-only header (zero extra icon
+/// clutter), and ergonomic bottom action buttons.
 class HubDialog extends StatelessWidget {
   const HubDialog({
     super.key,
     required this.title,
     required this.content,
+    this.subtitle,
     this.icon,
     this.actions,
     this.titleColor,
@@ -18,7 +23,11 @@ class HubDialog extends StatelessWidget {
   });
 
   final String title;
+  final String? subtitle;
   final Widget content;
+
+  /// Kept for backward-compatible callers; intentionally omitted for minimal
+  /// clutter-free dialog headers across the entire app.
   final Widget? icon;
   final List<Widget>? actions;
   final Color? titleColor;
@@ -28,50 +37,46 @@ class HubDialog extends StatelessWidget {
     required BuildContext context,
     required String title,
     required Widget content,
+    String? subtitle,
     Widget? icon,
     List<Widget>? actions,
     Color? titleColor,
     Color? backgroundColor,
     bool barrierDismissible = true,
   }) {
-    return showGeneralDialog<T>(
+    return HubBottomSheet.show<T>(
       context: context,
-      barrierDismissible: barrierDismissible,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: Colors.black.withValues(alpha: 0.55),
-      transitionDuration: const Duration(milliseconds: 280),
-      pageBuilder: (context, animation, secondaryAnimation) {
-        return BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: HubDialog(
-                title: title,
-                content: content,
-                icon: icon,
-                actions: actions,
-                titleColor: titleColor,
-                backgroundColor: backgroundColor,
+      title: title,
+      subtitle: subtitle,
+      titleColor: titleColor,
+      backgroundColor: backgroundColor,
+      showCloseButton: barrierDismissible,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          HubSpacing.lg,
+          HubSpacing.md,
+          HubSpacing.lg,
+          HubSpacing.xl,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            content,
+            if (actions != null && actions.isNotEmpty) ...[
+              const SizedBox(height: 22),
+              Row(
+                children: [
+                  for (int i = 0; i < actions.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 10),
+                    Expanded(child: actions[i]),
+                  ],
+                ],
               ),
-            ),
-          ),
-        );
-      },
-      transitionBuilder: (context, animation, secondaryAnimation, child) {
-        final curvedAnimation = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutBack,
-          reverseCurve: Curves.easeInCubic,
-        );
-        return FadeTransition(
-          opacity: animation,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.90, end: 1.0).animate(curvedAnimation),
-            child: child,
-          ),
-        );
-      },
+            ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -96,44 +101,28 @@ class HubDialog extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.12),
-              blurRadius: 28,
-              offset: const Offset(0, 10),
+              color: Colors.black.withValues(alpha: isDark ? 0.36 : 0.10),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
         clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+          padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (icon != null) ...[
-                Center(
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: HubColors.sagePrimary.withValues(
-                        alpha: isDark ? 0.18 : 0.12,
-                      ),
-                      shape: BoxShape.circle,
-                    ),
-                    child: icon,
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
               Text(
                 title,
-                textAlign: TextAlign.center,
                 style: TextStyle(
                   color: titleColor ?? HubColors.textPrimary(isDark),
                   fontFamily: localizedFontFamily(context),
-                  fontSize: 18,
+                  fontSize: 19,
                   fontWeight: FontWeight.w700,
                   height: isUrduLocale(context) ? 1.55 : 1.25,
-                  letterSpacing: isUrduLocale(context) ? 0 : -0.2,
+                  letterSpacing: isUrduLocale(context) ? 0 : -0.3,
                 ),
               ),
               const SizedBox(height: 12),
@@ -156,4 +145,3 @@ class HubDialog extends StatelessWidget {
     );
   }
 }
-

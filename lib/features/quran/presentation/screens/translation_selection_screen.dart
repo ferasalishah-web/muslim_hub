@@ -159,7 +159,7 @@ class _TranslationSelectionScreenState
                           getLanguageName(languageCode),
                           style: TextStyle(
                             fontFamily: languageCode == 'ur'
-                                ? 'Noto Nastaliq Urdu'
+                                ? urduFontFamily
                                 : 'Urbanist',
                             fontSize: 14,
                             fontWeight: FontWeight.w600,

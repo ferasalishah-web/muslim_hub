@@ -84,9 +84,13 @@ object PrayerArtworkRenderer {
         return context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
     }
 
-    fun paletteFor(isDark: Boolean, isUrgent: Boolean): Palette {
-        return if (isDark) {
-            if (isUrgent) {
+    fun paletteFor(
+        isDark: Boolean,
+        isUrgent: Boolean,
+        themeId: String = "emeraldSanctuary",
+    ): Palette {
+        if (isUrgent) {
+            return if (isDark) {
                 Palette(
                     isDark = true,
                     activeStart = Color.parseColor("#E2C98C"),
@@ -106,26 +110,6 @@ object PrayerArtworkRenderer {
                 )
             } else {
                 Palette(
-                    isDark = true,
-                    activeStart = Color.parseColor("#10B981"),
-                    activeEnd = Color.parseColor("#6EE7B7"),
-                    mistTop = Color.parseColor("#2E34D399"),
-                    mistBottom = Color.parseColor("#0034D399"),
-                    futureTrack = Color.parseColor("#2BFFFFFF"),
-                    horizonLine = Color.parseColor("#1FFFFFFF"),
-                    passedNode = Color.parseColor("#34D399"),
-                    futureNodeFill = Color.parseColor("#FF0F1B18"),
-                    futureNodeStroke = Color.parseColor("#4CFFFFFF"),
-                    targetRing = Color.parseColor("#FF34D399"),
-                    orbGlow = Color.parseColor("#6634D399"),
-                    orbCore = Color.parseColor("#FFD1FAE5"),
-                    starColor = Color.parseColor("#3AFFFFFF"),
-                    trackBg = Color.parseColor("#22FFFFFF"),
-                )
-            }
-        } else {
-            if (isUrgent) {
-                Palette(
                     isDark = false,
                     activeStart = Color.parseColor("#D97706"),
                     activeEnd = Color.parseColor("#F59E0B"),
@@ -142,23 +126,197 @@ object PrayerArtworkRenderer {
                     starColor = Color.parseColor("#380A1F1A"),
                     trackBg = Color.parseColor("#1E0A1F1A"),
                 )
+            }
+        }
+
+        return when (themeId) {
+            "royalGold" -> if (isDark) {
+                Palette(
+                    isDark = true,
+                    activeStart = Color.parseColor("#C59B27"),
+                    activeEnd = Color.parseColor("#FDE68A"),
+                    mistTop = Color.parseColor("#38E5B842"),
+                    mistBottom = Color.parseColor("#00E5B842"),
+                    futureTrack = Color.parseColor("#2EFFF8DC"),
+                    horizonLine = Color.parseColor("#24E5B842"),
+                    passedNode = Color.parseColor("#E5B842"),
+                    futureNodeFill = Color.parseColor("#FF14110B"),
+                    futureNodeStroke = Color.parseColor("#52FDE68A"),
+                    targetRing = Color.parseColor("#FFF5C84C"),
+                    orbGlow = Color.parseColor("#78E5B842"),
+                    orbCore = Color.parseColor("#FFFFF7D6"),
+                    starColor = Color.parseColor("#4CFDE68A"),
+                    trackBg = Color.parseColor("#24E5B842"),
+                )
             } else {
                 Palette(
                     isDark = false,
-                    activeStart = Color.parseColor("#055C43"),
-                    activeEnd = Color.parseColor("#10B981"),
-                    mistTop = Color.parseColor("#26055C43"),
-                    mistBottom = Color.parseColor("#00055C43"),
-                    futureTrack = Color.parseColor("#20055C43"),
-                    horizonLine = Color.parseColor("#1A055C43"),
-                    passedNode = Color.parseColor("#055C43"),
-                    futureNodeFill = Color.parseColor("#FFF6FAF8"),
-                    futureNodeStroke = Color.parseColor("#40055C43"),
-                    targetRing = Color.parseColor("#FF055C43"),
-                    orbGlow = Color.parseColor("#5210B981"),
-                    orbCore = Color.parseColor("#FF055C43"),
-                    starColor = Color.parseColor("#34055C43"),
-                    trackBg = Color.parseColor("#1A055C43"),
+                    activeStart = Color.parseColor("#9A6B14"),
+                    activeEnd = Color.parseColor("#D49B2A"),
+                    mistTop = Color.parseColor("#2A9A6B14"),
+                    mistBottom = Color.parseColor("#009A6B14"),
+                    futureTrack = Color.parseColor("#22422E09"),
+                    horizonLine = Color.parseColor("#1A9A6B14"),
+                    passedNode = Color.parseColor("#9A6B14"),
+                    futureNodeFill = Color.parseColor("#FFFFFCF5"),
+                    futureNodeStroke = Color.parseColor("#429A6B14"),
+                    targetRing = Color.parseColor("#FF9A6B14"),
+                    orbGlow = Color.parseColor("#58D49B2A"),
+                    orbCore = Color.parseColor("#FF85580C"),
+                    starColor = Color.parseColor("#389A6B14"),
+                    trackBg = Color.parseColor("#1E9A6B14"),
+                )
+            }
+
+            "madinahMidnight" -> if (isDark) {
+                Palette(
+                    isDark = true,
+                    activeStart = Color.parseColor("#3B82F6"),
+                    activeEnd = Color.parseColor("#93C5FD"),
+                    mistTop = Color.parseColor("#3860A5FA"),
+                    mistBottom = Color.parseColor("#0060A5FA"),
+                    futureTrack = Color.parseColor("#2CE0F2FE"),
+                    horizonLine = Color.parseColor("#2460A5FA"),
+                    passedNode = Color.parseColor("#60A5FA"),
+                    futureNodeFill = Color.parseColor("#FF0B1324"),
+                    futureNodeStroke = Color.parseColor("#50BFDBFE"),
+                    targetRing = Color.parseColor("#FF60A5FA"),
+                    orbGlow = Color.parseColor("#7660A5FA"),
+                    orbCore = Color.parseColor("#FFE0F2FE"),
+                    starColor = Color.parseColor("#54DBEAFE"),
+                    trackBg = Color.parseColor("#2460A5FA"),
+                )
+            } else {
+                Palette(
+                    isDark = false,
+                    activeStart = Color.parseColor("#1D4ED8"),
+                    activeEnd = Color.parseColor("#3B82F6"),
+                    mistTop = Color.parseColor("#261D4ED8"),
+                    mistBottom = Color.parseColor("#001D4ED8"),
+                    futureTrack = Color.parseColor("#201E3A8A"),
+                    horizonLine = Color.parseColor("#1A1D4ED8"),
+                    passedNode = Color.parseColor("#1D4ED8"),
+                    futureNodeFill = Color.parseColor("#FFF8FAFC"),
+                    futureNodeStroke = Color.parseColor("#421D4ED8"),
+                    targetRing = Color.parseColor("#FF1D4ED8"),
+                    orbGlow = Color.parseColor("#543B82F6"),
+                    orbCore = Color.parseColor("#FF1E40AF"),
+                    starColor = Color.parseColor("#361D4ED8"),
+                    trackBg = Color.parseColor("#1C1D4ED8"),
+                )
+            }
+
+            "fajrRose" -> if (isDark) {
+                Palette(
+                    isDark = true,
+                    activeStart = Color.parseColor("#F43F5E"),
+                    activeEnd = Color.parseColor("#FDA4AF"),
+                    mistTop = Color.parseColor("#36FB7185"),
+                    mistBottom = Color.parseColor("#00FB7185"),
+                    futureTrack = Color.parseColor("#2CFFE4E6"),
+                    horizonLine = Color.parseColor("#24FB7185"),
+                    passedNode = Color.parseColor("#FB7185"),
+                    futureNodeFill = Color.parseColor("#FF1B1018"),
+                    futureNodeStroke = Color.parseColor("#50FECDD3"),
+                    targetRing = Color.parseColor("#FFFB7185"),
+                    orbGlow = Color.parseColor("#76FB7185"),
+                    orbCore = Color.parseColor("#FFFFE4E6"),
+                    starColor = Color.parseColor("#4CFECDD3"),
+                    trackBg = Color.parseColor("#24FB7185"),
+                )
+            } else {
+                Palette(
+                    isDark = false,
+                    activeStart = Color.parseColor("#BE123C"),
+                    activeEnd = Color.parseColor("#F43F5E"),
+                    mistTop = Color.parseColor("#26BE123C"),
+                    mistBottom = Color.parseColor("#00BE123C"),
+                    futureTrack = Color.parseColor("#20881337"),
+                    horizonLine = Color.parseColor("#1ABE123C"),
+                    passedNode = Color.parseColor("#BE123C"),
+                    futureNodeFill = Color.parseColor("#FFFFF9FA"),
+                    futureNodeStroke = Color.parseColor("#42BE123C"),
+                    targetRing = Color.parseColor("#FFBE123C"),
+                    orbGlow = Color.parseColor("#54F43F5E"),
+                    orbCore = Color.parseColor("#FF9F1239"),
+                    starColor = Color.parseColor("#34BE123C"),
+                    trackBg = Color.parseColor("#1CBE123C"),
+                )
+            }
+
+            "minimalistPearl" -> if (isDark) {
+                Palette(
+                    isDark = true,
+                    activeStart = Color.parseColor("#94A3B8"),
+                    activeEnd = Color.parseColor("#F8FAFC"),
+                    mistTop = Color.parseColor("#2EE2E8F0"),
+                    mistBottom = Color.parseColor("#00E2E8F0"),
+                    futureTrack = Color.parseColor("#28FFFFFF"),
+                    horizonLine = Color.parseColor("#1FFFFFFF"),
+                    passedNode = Color.parseColor("#CBD5E1"),
+                    futureNodeFill = Color.parseColor("#FF111318"),
+                    futureNodeStroke = Color.parseColor("#4AFFFFFF"),
+                    targetRing = Color.parseColor("#FFF8FAFC"),
+                    orbGlow = Color.parseColor("#66E2E8F0"),
+                    orbCore = Color.parseColor("#FFFFFFFF"),
+                    starColor = Color.parseColor("#44FFFFFF"),
+                    trackBg = Color.parseColor("#22FFFFFF"),
+                )
+            } else {
+                Palette(
+                    isDark = false,
+                    activeStart = Color.parseColor("#334155"),
+                    activeEnd = Color.parseColor("#64748B"),
+                    mistTop = Color.parseColor("#22334155"),
+                    mistBottom = Color.parseColor("#00334155"),
+                    futureTrack = Color.parseColor("#1E0F172A"),
+                    horizonLine = Color.parseColor("#180F172A"),
+                    passedNode = Color.parseColor("#334155"),
+                    futureNodeFill = Color.parseColor("#FFFFFFFF"),
+                    futureNodeStroke = Color.parseColor("#3E334155"),
+                    targetRing = Color.parseColor("#FF0F172A"),
+                    orbGlow = Color.parseColor("#4E64748B"),
+                    orbCore = Color.parseColor("#FF0F172A"),
+                    starColor = Color.parseColor("#320F172A"),
+                    trackBg = Color.parseColor("#1A0F172A"),
+                )
+            }
+
+            else -> if (isDark) {
+                Palette(
+                    isDark = true,
+                    activeStart = Color.parseColor("#C59B27"),
+                    activeEnd = Color.parseColor("#E7CE8E"),
+                    mistTop = Color.parseColor("#2EE7CE8E"),
+                    mistBottom = Color.parseColor("#00E7CE8E"),
+                    futureTrack = Color.parseColor("#2BFFFFFF"),
+                    horizonLine = Color.parseColor("#1FFFFFFF"),
+                    passedNode = Color.parseColor("#E7CE8E"),
+                    futureNodeFill = Color.parseColor("#FF161513"),
+                    futureNodeStroke = Color.parseColor("#4CFFFFFF"),
+                    targetRing = Color.parseColor("#FFE7CE8E"),
+                    orbGlow = Color.parseColor("#66E7CE8E"),
+                    orbCore = Color.parseColor("#FFFFF6DF"),
+                    starColor = Color.parseColor("#3AFFFFFF"),
+                    trackBg = Color.parseColor("#22FFFFFF"),
+                )
+            } else {
+                Palette(
+                    isDark = false,
+                    activeStart = Color.parseColor("#9A762A"),
+                    activeEnd = Color.parseColor("#C59B27"),
+                    mistTop = Color.parseColor("#269A762A"),
+                    mistBottom = Color.parseColor("#009A762A"),
+                    futureTrack = Color.parseColor("#209A762A"),
+                    horizonLine = Color.parseColor("#1A9A762A"),
+                    passedNode = Color.parseColor("#9A762A"),
+                    futureNodeFill = Color.parseColor("#FFF7F5F0"),
+                    futureNodeStroke = Color.parseColor("#409A762A"),
+                    targetRing = Color.parseColor("#FF9A762A"),
+                    orbGlow = Color.parseColor("#52C59B27"),
+                    orbCore = Color.parseColor("#FF9A762A"),
+                    starColor = Color.parseColor("#349A762A"),
+                    trackBg = Color.parseColor("#1A9A762A"),
                 )
             }
         }
@@ -278,10 +436,11 @@ object PrayerArtworkRenderer {
         isUrgent: Boolean,
         widthPx: Int = 800,
         heightPx: Int = 104,
+        themeId: String = "emeraldSanctuary",
     ): Bitmap {
         val isDark = isDarkMode(context)
         val isRtl = isSystemRtl(context)
-        val palette = paletteFor(isDark = isDark, isUrgent = isUrgent)
+        val palette = paletteFor(isDark = isDark, isUrgent = isUrgent, themeId = themeId)
         val geom = computeSolarArcGeometry(
             prevPrayerKey = snapshot.prevPrayerKey,
             nextPrayerKey = snapshot.nextPrayerKey,
@@ -402,9 +561,18 @@ object PrayerArtworkRenderer {
             }
             canvas.drawPath(fillPath, mistPaint)
 
+            val glowPassPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 8.5f
+                strokeCap = Paint.Cap.ROUND
+                color = palette.activeEnd
+                alpha = 68
+            }
+            canvas.drawPath(passedPath, glowPassPaint)
+
             val activePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = 4.2f
+                strokeWidth = 4.5f
                 strokeCap = Paint.Cap.ROUND
                 shader = LinearGradient(
                     originScreenX,
@@ -511,10 +679,11 @@ object PrayerArtworkRenderer {
         isUrgent: Boolean,
         widthPx: Int = 720,
         heightPx: Int = 18,
+        themeId: String = "emeraldSanctuary",
     ): Bitmap {
         val isDark = isDarkMode(context)
         val isRtl = isSystemRtl(context)
-        val palette = paletteFor(isDark = isDark, isUrgent = isUrgent)
+        val palette = paletteFor(isDark = isDark, isUrgent = isUrgent, themeId = themeId)
         val frac = progressPercent.coerceIn(0, 100) / 100f
 
         val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
@@ -581,6 +750,351 @@ object PrayerArtworkRenderer {
         canvas.drawCircle(dotX, cy, 4.2f, corePaint)
 
         return bitmap
+    }
+
+    private data class BackdropColors(
+        val gradStart: Int,
+        val gradMid: Int,
+        val gradEnd: Int,
+        val aura: Int,
+        val filigree: Int,
+        val borderTop: Int,
+        val borderBottom: Int,
+    )
+
+    private fun backdropColorsFor(
+        isDark: Boolean,
+        isUrgent: Boolean,
+        themeId: String,
+    ): BackdropColors {
+        if (isUrgent) {
+            return if (isDark) {
+                BackdropColors(
+                    gradStart = Color.parseColor("#FF2A1C0A"),
+                    gradMid = Color.parseColor("#FF191107"),
+                    gradEnd = Color.parseColor("#FF100B05"),
+                    aura = Color.parseColor("#44F59E0B"),
+                    filigree = Color.parseColor("#18FBBF24"),
+                    borderTop = Color.parseColor("#48FBBF24"),
+                    borderBottom = Color.parseColor("#14FBBF24"),
+                )
+            } else {
+                BackdropColors(
+                    gradStart = Color.parseColor("#FFFFF7E6"),
+                    gradMid = Color.parseColor("#FFFFFBF2"),
+                    gradEnd = Color.parseColor("#FFFFFFFF"),
+                    aura = Color.parseColor("#2CF59E0B"),
+                    filigree = Color.parseColor("#16B45309"),
+                    borderTop = Color.parseColor("#3CB45309"),
+                    borderBottom = Color.parseColor("#18B45309"),
+                )
+            }
+        }
+        return when (themeId) {
+            "royalGold" -> if (isDark) {
+                BackdropColors(
+                    gradStart = Color.parseColor("#FF251D0C"),
+                    gradMid = Color.parseColor("#FF161108"),
+                    gradEnd = Color.parseColor("#FF0D0A05"),
+                    aura = Color.parseColor("#42E5B842"),
+                    filigree = Color.parseColor("#1BFDE68A"),
+                    borderTop = Color.parseColor("#4AF5C84C"),
+                    borderBottom = Color.parseColor("#16D4AF37"),
+                )
+            } else {
+                BackdropColors(
+                    gradStart = Color.parseColor("#FFFFF9E8"),
+                    gradMid = Color.parseColor("#FFFFFCF4"),
+                    gradEnd = Color.parseColor("#FFFFFFFF"),
+                    aura = Color.parseColor("#2AD49B2A"),
+                    filigree = Color.parseColor("#159A6B14"),
+                    borderTop = Color.parseColor("#3C9A6B14"),
+                    borderBottom = Color.parseColor("#189A6B14"),
+                )
+            }
+            "madinahMidnight" -> if (isDark) {
+                BackdropColors(
+                    gradStart = Color.parseColor("#FF0E1D3B"),
+                    gradMid = Color.parseColor("#FF091327"),
+                    gradEnd = Color.parseColor("#FF060C18"),
+                    aura = Color.parseColor("#443B82F6"),
+                    filigree = Color.parseColor("#1A93C5FD"),
+                    borderTop = Color.parseColor("#4660A5FA"),
+                    borderBottom = Color.parseColor("#163B82F6"),
+                )
+            } else {
+                BackdropColors(
+                    gradStart = Color.parseColor("#FFEEF5FF"),
+                    gradMid = Color.parseColor("#FFF6F9FF"),
+                    gradEnd = Color.parseColor("#FFFFFFFF"),
+                    aura = Color.parseColor("#263B82F6"),
+                    filigree = Color.parseColor("#141D4ED8"),
+                    borderTop = Color.parseColor("#381D4ED8"),
+                    borderBottom = Color.parseColor("#161D4ED8"),
+                )
+            }
+            "fajrRose" -> if (isDark) {
+                BackdropColors(
+                    gradStart = Color.parseColor("#FF2B1120"),
+                    gradMid = Color.parseColor("#FF1A0B14"),
+                    gradEnd = Color.parseColor("#FF10070D"),
+                    aura = Color.parseColor("#44F43F5E"),
+                    filigree = Color.parseColor("#1AFDA4AF"),
+                    borderTop = Color.parseColor("#48FB7185"),
+                    borderBottom = Color.parseColor("#16F43F5E"),
+                )
+            } else {
+                BackdropColors(
+                    gradStart = Color.parseColor("#FFFFF1F4"),
+                    gradMid = Color.parseColor("#FFFFF7F9"),
+                    gradEnd = Color.parseColor("#FFFFFFFF"),
+                    aura = Color.parseColor("#26F43F5E"),
+                    filigree = Color.parseColor("#14BE123C"),
+                    borderTop = Color.parseColor("#38BE123C"),
+                    borderBottom = Color.parseColor("#16BE123C"),
+                )
+            }
+            "minimalistPearl" -> if (isDark) {
+                BackdropColors(
+                    gradStart = Color.parseColor("#FF1D2028"),
+                    gradMid = Color.parseColor("#FF14171D"),
+                    gradEnd = Color.parseColor("#FF0E1014"),
+                    aura = Color.parseColor("#2EE2E8F0"),
+                    filigree = Color.parseColor("#14FFFFFF"),
+                    borderTop = Color.parseColor("#36FFFFFF"),
+                    borderBottom = Color.parseColor("#12FFFFFF"),
+                )
+            } else {
+                BackdropColors(
+                    gradStart = Color.parseColor("#FFF4F6FA"),
+                    gradMid = Color.parseColor("#FFFAFBFD"),
+                    gradEnd = Color.parseColor("#FFFFFFFF"),
+                    aura = Color.parseColor("#1E64748B"),
+                    filigree = Color.parseColor("#120F172A"),
+                    borderTop = Color.parseColor("#2A0F172A"),
+                    borderBottom = Color.parseColor("#120F172A"),
+                )
+            }
+            else -> if (isDark) {
+                BackdropColors(
+                    gradStart = Color.parseColor("#FF0E251D"),
+                    gradMid = Color.parseColor("#FF091813"),
+                    gradEnd = Color.parseColor("#FF06100D"),
+                    aura = Color.parseColor("#4210B981"),
+                    filigree = Color.parseColor("#1A6EE7B7"),
+                    borderTop = Color.parseColor("#4634D399"),
+                    borderBottom = Color.parseColor("#1610B981"),
+                )
+            } else {
+                BackdropColors(
+                    gradStart = Color.parseColor("#FFECF8F3"),
+                    gradMid = Color.parseColor("#FFF5FBF8"),
+                    gradEnd = Color.parseColor("#FFFFFFFF"),
+                    aura = Color.parseColor("#2610B981"),
+                    filigree = Color.parseColor("#14055C43"),
+                    borderTop = Color.parseColor("#38055C43"),
+                    borderBottom = Color.parseColor("#16055C43"),
+                )
+            }
+        }
+    }
+
+    /**
+     * Renders a bespoke architectural card surface with multi-stop luxury gradient,
+     * ambient celestial aura, delicate Islamic 8-point star (Rub el Hizb) filigree,
+     * and anodized hairline rim highlight for the Expanded Notification.
+     */
+    fun renderNotificationBackdrop(
+        context: Context,
+        themeId: String = "emeraldSanctuary",
+        isUrgent: Boolean = false,
+        widthPx: Int = 880,
+        heightPx: Int = 360,
+    ): Bitmap {
+        val isDark = isDarkMode(context)
+        val isRtl = isSystemRtl(context)
+        val colors = backdropColorsFor(isDark = isDark, isUrgent = isUrgent, themeId = themeId)
+
+        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val w = widthPx.toFloat()
+        val h = heightPx.toFloat()
+        val radius = 28f
+        val rect = RectF(1f, 1f, w - 1f, h - 1f)
+
+        val clipPath = Path().apply {
+            addRoundRect(rect, radius, radius, Path.Direction.CW)
+        }
+        val save = canvas.save()
+        canvas.clipPath(clipPath)
+
+        // 1. Multi-stop diagonal architectural gradient
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f,
+                0f,
+                w,
+                h,
+                intArrayOf(colors.gradStart, colors.gradMid, colors.gradEnd),
+                floatArrayOf(0f, 0.52f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(rect, bgPaint)
+
+        // 2. Ambient celestial radial glow near countdown side
+        val auraX = if (isRtl) w * 0.18f else w * 0.82f
+        val auraY = h * 0.28f
+        val auraPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                auraX,
+                auraY,
+                w * 0.42f,
+                colors.aura,
+                Color.TRANSPARENT,
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawCircle(auraX, auraY, w * 0.42f, auraPaint)
+
+        // 3. Delicate Islamic 8-point star (Rub el Hizb) architectural filigree
+        val starCx = if (isRtl) w * 0.14f else w * 0.86f
+        val starCy = h * 0.24f
+        drawIslamicFiligree(canvas, starCx, starCy, 118f, colors.filigree)
+
+        // 4. Subtle starlight micro-dots in top sky band
+        val dustPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = colors.filigree
+            style = Paint.Style.FILL
+        }
+        val dust = arrayOf(
+            0.34f to 0.13f,
+            0.48f to 0.09f,
+            0.59f to 0.17f,
+            0.71f to 0.11f,
+            0.22f to 0.20f,
+        )
+        for ((dx, dy) in dust) {
+            val rx = if (isRtl) 1f - dx else dx
+            canvas.drawCircle(rx * w, dy * h, 1.8f, dustPaint)
+        }
+
+        canvas.restoreToCount(save)
+
+        // 5. Crisp anodized rim highlight border
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2.0f
+            shader = LinearGradient(
+                0f,
+                0f,
+                0f,
+                h,
+                colors.borderTop,
+                colors.borderBottom,
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRoundRect(rect, radius, radius, borderPaint)
+
+        return bitmap
+    }
+
+    /**
+     * Renders a compact themed glass card backdrop for the Collapsed Notification.
+     */
+    fun renderCollapsedBackdrop(
+        context: Context,
+        themeId: String = "emeraldSanctuary",
+        isUrgent: Boolean = false,
+        widthPx: Int = 880,
+        heightPx: Int = 132,
+    ): Bitmap {
+        val isDark = isDarkMode(context)
+        val isRtl = isSystemRtl(context)
+        val colors = backdropColorsFor(isDark = isDark, isUrgent = isUrgent, themeId = themeId)
+
+        val bitmap = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val w = widthPx.toFloat()
+        val h = heightPx.toFloat()
+        val radius = 22f
+        val rect = RectF(1f, 1f, w - 1f, h - 1f)
+
+        val clipPath = Path().apply {
+            addRoundRect(rect, radius, radius, Path.Direction.CW)
+        }
+        val save = canvas.save()
+        canvas.clipPath(clipPath)
+
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f,
+                0f,
+                w,
+                h,
+                intArrayOf(colors.gradStart, colors.gradMid, colors.gradEnd),
+                floatArrayOf(0f, 0.55f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(rect, bgPaint)
+
+        val auraX = if (isRtl) w * 0.16f else w * 0.84f
+        val auraPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                auraX,
+                h * 0.5f,
+                w * 0.30f,
+                colors.aura,
+                Color.TRANSPARENT,
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawCircle(auraX, h * 0.5f, w * 0.30f, auraPaint)
+        canvas.restoreToCount(save)
+
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.8f
+            shader = LinearGradient(
+                0f,
+                0f,
+                0f,
+                h,
+                colors.borderTop,
+                colors.borderBottom,
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRoundRect(rect, radius, radius, borderPaint)
+
+        return bitmap
+    }
+
+    private fun drawIslamicFiligree(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        color: Int,
+    ) {
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            style = Paint.Style.STROKE
+            strokeWidth = 1.6f
+        }
+        val half = radius * 0.7071f
+        val sq = RectF(cx - half, cy - half, cx + half, cy + half)
+        canvas.drawRect(sq, strokePaint)
+
+        val save = canvas.save()
+        canvas.rotate(45f, cx, cy)
+        canvas.drawRect(sq, strokePaint)
+        canvas.restoreToCount(save)
+
+        canvas.drawCircle(cx, cy, radius * 0.96f, strokePaint)
+        canvas.drawCircle(cx, cy, radius * 0.48f, strokePaint)
     }
 
     private fun drawCelestialOrb(

@@ -10,10 +10,11 @@ import 'package:muslim_hub/features/home/application/home_logic.dart';
 import 'package:muslim_hub/features/home/application/home_provider.dart';
 import 'package:muslim_hub/features/home/presentation/screens/home_screen.dart';
 import 'package:muslim_hub/features/home/presentation/widgets/home_continue_strip.dart';
+import 'package:muslim_hub/features/home/presentation/widgets/home_essentials_dock.dart';
+import 'package:muslim_hub/features/home/presentation/widgets/home_sanctuary_header.dart';
 import 'package:muslim_hub/features/home/presentation/widgets/home_forbidden_times_card.dart';
 import 'package:muslim_hub/features/home/presentation/widgets/home_hero_prayer.dart';
 import 'package:muslim_hub/features/home/presentation/widgets/home_prayer_timeline.dart';
-import 'package:muslim_hub/features/home/presentation/widgets/home_quick_hub.dart';
 import 'package:muslim_hub/features/home/presentation/widgets/prayer_horizon_painter.dart';
 import 'package:muslim_hub/features/prayer_times/presentation/screens/prayer_solace_screen.dart';
 import 'package:muslim_hub/l10n/app_localizations.dart';
@@ -179,9 +180,9 @@ void main() {
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 350));
 
-          expect(find.text('HR'), findsNothing);
-          expect(find.text('MIN'), findsOneWidget);
-          expect(find.text('SEC'), findsOneWidget);
+          expect(find.text('Hr'), findsNothing);
+          expect(find.text('Min'), findsOneWidget);
+          expect(find.text('Sec'), findsOneWidget);
           expect(find.text('62%'), findsOneWidget);
           expect(tester.takeException(), isNull);
         }
@@ -223,9 +224,9 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
 
-        expect(find.text('HR'), findsOneWidget);
-        expect(find.text('MIN'), findsOneWidget);
-        expect(find.text('SEC'), findsOneWidget);
+        expect(find.text('Hr'), findsOneWidget);
+        expect(find.text('Min'), findsOneWidget);
+        expect(find.text('Sec'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
@@ -338,7 +339,7 @@ void main() {
 
           // Compact localized header
           expect(
-            find.text(isUrdu ? 'السلام علیکم' : 'Assalamu Alaikum'),
+            find.text(isUrdu ? 'السلام علیکم!' : 'Assalamu Alaikum!'),
             findsOneWidget,
           );
 
@@ -346,17 +347,17 @@ void main() {
           expect(find.text('Share Muslim Hub'), findsNothing);
           expect(find.text('مسلم ہب شیئر کریں'), findsNothing);
 
-          // Logical order check: Today Prayers precedes Continue Strip precedes Quick Hub
-          final timelineY =
-              tester.getTopLeft(find.byType(HomePrayerTimeline)).dy;
+          // Logical order check: Sanctuary Header -> Floating Essentials Dock -> Continue Strip
+          final headerY =
+              tester.getTopLeft(find.byType(HomeSanctuaryHeader)).dy;
+          final dockY =
+              tester.getTopLeft(find.byType(HomeEssentialsDock)).dy;
           final continueY =
               tester.getTopLeft(find.byType(HomeContinueStrip)).dy;
-          final quickHubY = tester.getTopLeft(find.byType(HomeQuickHub)).dy;
-          expect(timelineY, lessThan(continueY));
-          expect(continueY, lessThan(quickHubY));
+          expect(headerY, lessThan(dockY));
+          expect(dockY, lessThan(continueY));
 
-          // Today's Amal card must be removed from HomeScreen; Hafizi Quran renders full width
-          expect(find.byKey(const ValueKey('home-continue-amal')), findsNothing);
+          // Today's Amal card must be absent from HomeScreen (lives in its own Amal tab)
           expect(find.text("Today's Amal"), findsNothing);
           expect(find.text('آج کے اعمال'), findsNothing);
 
@@ -400,7 +401,7 @@ void main() {
     }
 
     testWidgets(
-      'HomeForbiddenTimesCard starts compact when inactive, expands on tap, and localizes to Urdu',
+      'HomeForbiddenTimesCard renders all 3 prohibited windows always open and localized to Urdu',
       (tester) async {
         final now = DateTime(2026, 11, 11, 10, 0);
         final today = createFakePrayerTimes(now);
@@ -429,11 +430,6 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('ممنوعہ اوقاتِ نماز'), findsOneWidget);
-
-        // Tap card header to expand details cleanly
-        await tester.tap(find.text('ممنوعہ اوقاتِ نماز'));
-        await tester.pumpAndSettle();
-
         expect(find.text('طلوعِ آفتاب'), findsOneWidget);
         expect(find.text('زوالِ آفتاب'), findsOneWidget);
         expect(find.text('غروبِ آفتاب'), findsOneWidget);

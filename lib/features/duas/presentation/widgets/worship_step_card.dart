@@ -1,14 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:muslim_hub/core/components/hub_badge.dart';
-import 'package:muslim_hub/core/components/hub_bottom_sheet.dart';
-import 'package:muslim_hub/core/components/hub_card.dart';
 import 'package:muslim_hub/core/components/hub_segmented_tab_bar.dart';
 import 'package:muslim_hub/core/components/hub_toast.dart';
-import 'package:muslim_hub/core/components/hub_touch_feedback.dart';
+import 'package:muslim_hub/core/design_system/hub_design_system.dart';
 import 'package:muslim_hub/core/extensions/number_localization.dart';
-import 'package:muslim_hub/core/theme/app_colors.dart';
-import 'package:muslim_hub/core/theme/hub_spacing.dart';
 import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:muslim_hub/data/models/worship_guide_models.dart';
 import 'package:muslim_hub/data/static_data/worship_guides_data.dart';
@@ -68,7 +64,7 @@ class WorshipStepCard extends StatelessWidget {
                   '${number.toLocalizedNumber(context)}- ${isUrdu ? step.titleUr : step.titleEn}',
                   style: TextStyle(
                     color: HubColors.textPrimary(isDark),
-                    fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+                    fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
                     fontSize: 15,
                     height: isUrdu ? 1.6 : 1.25,
                     fontWeight: FontWeight.w700,
@@ -114,6 +110,7 @@ class WorshipStepCard extends StatelessWidget {
                         Text(
                           isUrdu ? 'کاپی' : 'Copy',
                           style: TextStyle(
+                            fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                             color: HubColors.textMuted(isDark),
@@ -163,7 +160,8 @@ class WorshipStepCard extends StatelessWidget {
               ),
             ),
           ],
-          if (showTransliteration &&
+          if (!isUrdu &&
+              showTransliteration &&
               transliteration != null &&
               transliteration.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -186,7 +184,7 @@ class WorshipStepCard extends StatelessWidget {
               textDirection: isUrdu ? TextDirection.rtl : TextDirection.ltr,
               style: TextStyle(
                 color: HubColors.textSecondary(isDark),
-                fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+                fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
                 fontSize: 15.5,
                 height: isUrdu ? 1.65 : 1.45,
               ),
@@ -207,7 +205,7 @@ class WorshipStepCard extends StatelessWidget {
                 textDirection: isUrdu ? TextDirection.rtl : TextDirection.ltr,
                 style: TextStyle(
                   color: HubColors.textMuted(isDark),
-                  fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
+                  fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
                   fontSize: 12.5,
                   height: isUrdu ? 1.6 : 1.35,
                 ),
@@ -272,63 +270,74 @@ class _WorshipDisplaySettingsSheetState
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
+    final gold = HubColors.goldIcon(isDark);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          HubSheetGroupCard(
             children: [
-              Text(
-                isUrdu ? 'عربی فونٹ سائز' : 'Arabic Script Size',
-                style: TextStyle(
-                  fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: HubColors.textPrimary(isDark),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          isUrdu ? 'عربی فونٹ سائز' : 'Arabic Script Size',
+                          style: TextStyle(
+                            fontFamily: isUrdu ? urduFontFamily : 'Urbanist',
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: HubColors.textPrimary(isDark),
+                          ),
+                        ),
+                        HubBadge(
+                          label: '${_fontSize.round()} px',
+                          type: HubBadgeType.success,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        activeTrackColor: gold,
+                        inactiveTrackColor: HubColors.border(isDark),
+                        thumbColor: gold,
+                        overlayColor: gold.withValues(alpha: 0.16),
+                        activeTickMarkColor: Colors.transparent,
+                        inactiveTickMarkColor: Colors.transparent,
+                        trackHeight: 4,
+                      ),
+                      child: Slider(
+                        value: _fontSize,
+                        min: 24,
+                        max: 38,
+                        divisions: 7,
+                        onChanged: (val) {
+                          setState(() => _fontSize = val);
+                          widget.onFontSizeChanged(val);
+                        },
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              HubBadge(
-                label: '${_fontSize.round()} px',
-                type: HubBadgeType.success,
-              ),
-            ],
-          ),
-          Slider(
-            value: _fontSize,
-            min: 24,
-            max: 38,
-            divisions: 7,
-            activeColor: HubColors.sagePrimary,
-            onChanged: (val) {
-              setState(() => _fontSize = val);
-              widget.onFontSizeChanged(val);
-            },
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  isUrdu ? 'رومن تلفظ دکھائیں' : 'Show Transliteration',
-                  style: TextStyle(
-                    fontFamily: isUrdu ? 'Noto Nastaliq Urdu' : 'Urbanist',
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: HubColors.textPrimary(isDark),
-                  ),
+              if (!isUrdu)
+                HubSheetToggleTile(
+                  icon: PhosphorIcons.translate,
+                  title: 'Show Transliteration',
+                  subtitle: 'Display phonetic Latin pronunciation',
+                  value: _showTransliteration,
+                  onChanged: (val) {
+                    setState(() => _showTransliteration = val);
+                    widget.onTransliterationChanged(val);
+                  },
                 ),
-              ),
-              Switch.adaptive(
-                activeTrackColor: HubColors.sagePrimary,
-                value: _showTransliteration,
-                onChanged: (val) {
-                  setState(() => _showTransliteration = val);
-                  widget.onTransliterationChanged(val);
-                },
-              ),
             ],
           ),
         ],

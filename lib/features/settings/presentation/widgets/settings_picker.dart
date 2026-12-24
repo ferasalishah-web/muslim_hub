@@ -1,12 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:muslim_hub/core/components/hub_app_bar.dart';
-import 'package:muslim_hub/core/components/hub_touch_feedback.dart';
 import 'package:muslim_hub/core/components/motion/hub_staggered_entrance.dart';
-import 'package:muslim_hub/core/theme/app_colors.dart';
+import 'package:muslim_hub/core/design_system/hub_design_system.dart';
 import 'package:muslim_hub/core/theme/hub_physics.dart';
-import 'package:muslim_hub/core/theme/hub_spacing.dart';
 import 'package:muslim_hub/core/typography/localized_font.dart';
 import 'package:muslim_hub/features/quran/application/quran_audio_controller.dart';
 import 'package:muslim_hub/features/quran/presentation/widgets/quran_player_layout.dart';
@@ -163,19 +160,13 @@ class SettingsGroupCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: pal.card,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: HubColors.borderSubtle(isDark),
-          width: 0.8,
+          width: 1.0,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.025),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
       ),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       clipBehavior: Clip.antiAlias,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -225,154 +216,151 @@ class SettingsTile extends StatelessWidget {
         : () => onSwitchChanged!(!switchValue!);
     final titleColor = palette.title;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accentColor = foregroundColor ?? palette.accent;
+    final isUrdu = isUrduLocale(context);
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: effectiveOnTap,
-            splashColor: palette.accent.withValues(alpha: 0.08),
-            highlightColor: palette.accent.withValues(alpha: 0.04),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: accentColor.withValues(alpha: isDark ? 0.16 : 0.08),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: accentColor.withValues(alpha: isDark ? 0.28 : 0.14),
-                        width: 0.8,
-                      ),
-                    ),
-                    child: Center(
-                      child: Icon(
-                        icon,
-                        color: accentColor,
-                        size: 18,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+    // Promote long values (e.g. "University of Islamic Sciences, Karachi")
+    // to a full-width subtitle so titles stay 1-line with zero `...` cutouts.
+    final promoteValueToSubtitle =
+        subtitle == null && value != null && value!.trim().length > 14;
+    final effectiveSubtitle = promoteValueToSubtitle ? value : subtitle;
+    final trailingPillValue = promoteValueToSubtitle ? null : value;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: effectiveOnTap,
+        splashColor: palette.accent.withValues(alpha: 0.06),
+        highlightColor: palette.accent.withValues(alpha: 0.03),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+          child: Row(
+            children: [
+              HubIconBadge(
+                icon: icon,
+                size: 38,
+                iconSize: 19,
+                borderRadius: 11,
+                color: foregroundColor,
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: titleColor,
-                                  fontFamily: localizedFontFamily(context),
-                                  fontSize: 14.5,
-                                  height: isUrduLocale(context) ? 1.55 : 1.25,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: titleColor,
+                              fontFamily: localizedFontFamily(context),
+                              fontSize: 14.5,
+                              height: isUrdu ? 1.55 : 1.25,
+                              fontWeight: FontWeight.w600,
                             ),
-                            if (badge != null) ...[
-                              const SizedBox(width: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: HubColors.sagePrimary,
-                                  borderRadius: BorderRadius.circular(5),
-                                ),
-                                child: Text(
-                                  badge!,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontFamily: 'Urbanist',
-                                    fontSize: 8.5,
-                                    height: 1,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
+                          ),
                         ),
-                        if (subtitle != null) ...[
-                          const SizedBox(height: 3),
-                          _OptionalNoTextScaling(
-                            disabled: !disableSubtitleTextScaling,
+                        if (badge != null) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: HubDesignTokens.primaryButtonBg(isDark),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
                             child: Text(
-                              subtitle!,
+                              badge!,
                               style: TextStyle(
-                                color: palette.subtitle,
-                                fontFamily: localizedFontFamily(context),
-                                fontSize: 12,
-                                height: isUrduLocale(context) ? 1.55 : 1.3,
-                                fontWeight: FontWeight.w400,
+                                color: HubDesignTokens.primaryButtonFg(isDark),
+                                fontFamily: 'Urbanist',
+                                fontSize: 8.5,
+                                height: 1,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.5,
                               ),
                             ),
                           ),
                         ],
                       ],
                     ),
-                  ),
-                  if (value != null) ...[
-                    const SizedBox(width: 8),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 120),
-                      child: Text(
-                        value!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: palette.subtitle,
-                          fontFamily: localizedFontFamily(context),
-                          fontSize: 13,
-                          height: isUrduLocale(context) ? 1.5 : 1.25,
-                          fontWeight: FontWeight.w500,
+                    if (effectiveSubtitle != null) ...[
+                      const SizedBox(height: 2.5),
+                      _OptionalNoTextScaling(
+                        disabled: !disableSubtitleTextScaling,
+                        child: Text(
+                          effectiveSubtitle,
+                          style: TextStyle(
+                            color: palette.subtitle,
+                            fontFamily: localizedFontFamily(context),
+                            fontSize: 12,
+                            height: isUrdu ? 1.55 : 1.32,
+                            fontWeight: FontWeight.w400,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
-                  if (onSwitchChanged != null) ...[
-                    const SizedBox(width: 10),
-                    CupertinoSwitch(
-                      value: switchValue!,
-                      activeTrackColor: palette.accent,
-                      onChanged: onSwitchChanged,
-                    ),
-                  ] else if (onTap != null) ...[
-                    const SizedBox(width: 6),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: palette.subtitle.withValues(alpha: 0.35),
-                      size: 20,
-                    ),
-                  ],
-                ],
+                ),
               ),
-            ),
+              if (trailingPillValue != null) ...[
+                const SizedBox(width: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: HubDesignTokens.linenSurface(isDark),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: HubColors.borderSubtle(isDark),
+                      width: 0.7,
+                    ),
+                  ),
+                  child: Text(
+                    trailingPillValue,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: palette.subtitle,
+                      fontFamily: localizedFontFamily(context),
+                      fontSize: 12,
+                      height: isUrdu ? 1.45 : 1.15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+              if (onSwitchChanged != null) ...[
+                const SizedBox(width: 8),
+                Transform.scale(
+                  scale: 0.84,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: CupertinoSwitch(
+                    value: switchValue!,
+                    activeTrackColor: palette.accent,
+                    onChanged: onSwitchChanged,
+                  ),
+                ),
+              ] else if (onTap != null) ...[
+                const SizedBox(width: 6),
+                Icon(
+                  HubIcons.chevron(context),
+                  color: palette.subtitle.withValues(alpha: 0.42),
+                  size: 15,
+                ),
+              ],
+            ],
           ),
         ),
-        if (showDivider)
-          Divider(
-            height: 1,
-            thickness: 0.7,
-            indent: 62,
-            endIndent: 14,
-            color: palette.divider.withValues(alpha: isDark ? 0.35 : 0.6),
-          ),
-      ],
+      ),
     );
   }
 }
@@ -421,23 +409,13 @@ class SettingsCard extends StatelessWidget {
         : () => onSwitchChanged!(!switchValue!);
     final titleColor = palette.title;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final accentColor = foregroundColor ?? palette.accent;
-
     final leadingWidget = leading ??
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: accentColor.withValues(alpha: isDark ? 0.15 : 0.08),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Center(
-            child: Icon(
-              icon,
-              color: accentColor,
-              size: 20,
-            ),
-          ),
+        HubIconBadge(
+          icon: icon,
+          size: 40,
+          iconSize: 19.5,
+          borderRadius: 11,
+          color: foregroundColor,
         );
 
     Widget? effectiveTrailing;
@@ -451,27 +429,17 @@ class SettingsCard extends StatelessWidget {
       );
     } else if (onTap != null) {
       effectiveTrailing = Icon(
-        Icons.chevron_right_rounded,
-        color: palette.subtitle.withValues(alpha: 0.35),
-        size: 22,
+        HubIcons.chevron(context),
+        color: palette.subtitle.withValues(alpha: 0.45),
+        size: 16,
       );
     }
 
     Widget cardWidget = Container(
-      decoration: BoxDecoration(
+      decoration: HubDesignTokens.cardDecoration(
+        isDark,
+        radius: HubSpacing.radiusCard,
         color: palette.card,
-        borderRadius: BorderRadius.circular(HubSpacing.radiusCard),
-        border: Border.all(
-          color: HubColors.borderSubtle(isDark),
-          width: 0.9,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: Material(
         color: Colors.transparent,

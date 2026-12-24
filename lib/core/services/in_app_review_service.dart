@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:in_app_review/in_app_review.dart';
+import 'package:muslim_hub/features/settings/presentation/widgets/settings_sheets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Intelligent Google Play In-App Review Coordinator
 /// Ensures respectful, non-spammy review prompts at peak positive moments:
@@ -49,15 +51,27 @@ class InAppReviewService {
     }
   }
 
-  /// Explicit direct review trigger (e.g. from Settings > "Rate Muslim Hub")
-  Future<void> openStoreReview() async {
+  /// Explicit direct review trigger (e.g. from Settings > "Rate This App").
+  /// Opens the Google Play Store listing directly, falling back to the Play
+  /// Store web URL if the native store sheet is unavailable.
+  Future<bool> openStoreReview() async {
     try {
       final InAppReview inAppReview = InAppReview.instance;
       if (await inAppReview.isAvailable()) {
         await inAppReview.openStoreListing();
+        return true;
       }
     } catch (e) {
-      debugPrint('openStoreReview failed: $e');
+      debugPrint('openStoreReview native listing failed: $e');
+    }
+    try {
+      return await launchUrl(
+        playStoreUri,
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (e) {
+      debugPrint('openStoreReview web fallback failed: $e');
+      return false;
     }
   }
 }

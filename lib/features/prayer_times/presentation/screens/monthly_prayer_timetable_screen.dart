@@ -1,4 +1,5 @@
 import 'package:adhan/adhan.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -44,7 +45,7 @@ class MonthlyPrayerTimetableScreen extends ConsumerStatefulWidget {
     required this.location,
     DateTime? initialDate,
     this.initialPrayer = Prayer.fajr,
-  }) : initialDate = initialDate ?? DateTime.now();
+  }) : initialDate = initialDate ?? clock.now();
 
   @override
   ConsumerState<MonthlyPrayerTimetableScreen> createState() =>
@@ -92,7 +93,7 @@ class _MonthlyPrayerTimetableScreenState
   }
 
   void _scrollToTodayIfVisible() {
-    final now = DateTime.now();
+    final now = clock.now();
     if (now.year == _displayedMonth.year && now.month == _displayedMonth.month) {
       final dayIndex = now.day - 1;
       final estimatedItemHeight = _selectedPrayer == null ? 104.0 : 88.0;
@@ -111,7 +112,7 @@ class _MonthlyPrayerTimetableScreenState
   }
 
   void _jumpToToday() {
-    final now = DateTime.now();
+    final now = clock.now();
     setState(() {
       _displayedMonth = DateTime(now.year, now.month, 1);
     });
@@ -243,7 +244,7 @@ class _MonthlyPrayerTimetableScreenState
       _displayedMonth.month + 1,
       0,
     ).day;
-    final today = DateTime.now();
+    final today = clock.now();
     final isCurrentMonth =
         today.year == _displayedMonth.year && today.month == _displayedMonth.month;
 

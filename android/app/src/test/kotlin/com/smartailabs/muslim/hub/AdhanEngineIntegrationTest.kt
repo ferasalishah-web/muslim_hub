@@ -17,6 +17,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -506,5 +507,63 @@ class AdhanEngineIntegrationTest {
             )
             assertTrue("${cp.label}: timeoutAfter must stay positive", notif.timeoutAfter > 0L)
         }
+    }
+
+    @Test
+    fun idempotentDispatchPreventsDoubleAdhanAndPastDueAlarmSelfHeals() {
+        val tz = TimeZone.getTimeZone("Asia/Karachi")
+        TimeZone.setDefault(tz)
+        val cal = Calendar.getInstance(tz).apply {
+            set(2026, Calendar.DECEMBER, 5, 18, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val eveningNow = cal.timeInMillis
+        NativeClock.provider = { eveningNow }
+
+        val config = peshawarOfflineConfig()
+        NativePrayerConfigStore.save(context, config)
+        assertTrue(AdhanAlarmScheduler.syncEngine(context, eveningNow, appVersionCode = 20))
+
+        val ishaSnap = OfflinePrayerCalculator.computeTimelineSnapshot(config, eveningNow, tz)!!
+        assertEquals(NativePrayerConfig.KEY_ISHA, ishaSnap.nextPrayerKey)
+
+        // Move virtual clock 2 minutes past Isha (simulating OEM AlarmManager throttle)
+        val pastIshaNow = ishaSnap.nextPrayerMillis + 2 * 60_000L
+        NativeClock.provider = { pastIshaNow }
+
+        val due = AdhanAlarmScheduler.findDueStoredAlarm(context, nowMillis = pastIshaNow)
+        assertNotNull("Past-due Isha alarm must be discoverable by ForegroundService guard", due)
+        assertEquals(NativePrayerConfig.KEY_ISHA, due!!.prayerKey)
+
+        // Dual triggers (ForegroundService + delayed AlarmManager) must claim & fire only ONCE
+        val firstClaim = AdhanAlarmReceiver.dispatchAdhanIfNotAlreadyFired(
+            context = context,
+            id = due.id,
+            triggerAt = due.triggerAtMillis,
+            title = due.title,
+            body = due.body,
+            soundMode = due.soundMode,
+            volumeType = due.volumeType,
+            prayerKey = due.prayerKey,
+        )
+        val secondClaim = AdhanAlarmReceiver.dispatchAdhanIfNotAlreadyFired(
+            context = context,
+            id = due.id,
+            triggerAt = due.triggerAtMillis,
+            title = due.title,
+            body = due.body,
+            soundMode = due.soundMode,
+            volumeType = due.volumeType,
+            prayerKey = due.prayerKey,
+        )
+        assertTrue("First trigger must claim and dispatch Adhan", firstClaim)
+        assertFalse("Second trigger for same prayer+timestamp must be deduplicated", secondClaim)
+
+        // ensureHealthySchedule must detect past-due stored alarm and self-heal forward to Fajr
+        assertTrue(AdhanAlarmScheduler.ensureHealthySchedule(context, appVersionCode = 20, nowMillis = pastIshaNow))
+        assertNull(
+            "After self-healing, no past-due alarms should remain",
+            AdhanAlarmScheduler.findDueStoredAlarm(context, nowMillis = pastIshaNow),
+        )
     }
 }

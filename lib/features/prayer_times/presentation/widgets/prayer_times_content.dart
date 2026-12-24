@@ -6,7 +6,7 @@ import 'package:muslim_hub/data/models/user_location.dart';
 import 'package:muslim_hub/features/prayer_times/application/prayer_times_provider.dart';
 import 'package:muslim_hub/features/prayer_times/application/prayer_times_logic.dart';
 import 'package:muslim_hub/features/prayer_times/application/prayer_times_settings.dart';
-import 'package:muslim_hub/features/prayer_times/presentation/screens/prayer_notification_settings_screen.dart';
+import 'package:muslim_hub/features/prayer_times/presentation/widgets/prayer_notification_sheet.dart';
 import 'package:muslim_hub/features/prayer_times/presentation/widgets/prayer_times_card_widgets.dart';
 import 'package:muslim_hub/features/settings/presentation/widgets/settings_palette.dart';
 import 'package:muslim_hub/l10n/app_localization_ext.dart';
@@ -65,7 +65,7 @@ class PrayerTimesContent extends ConsumerWidget {
               onTap: () => onSelectPrayer(item.prayer),
               onNotificationTap: item.notifKey == null
                   ? null
-                  : () => showPrayerNotificationEditorScreen(
+                  : () => showPrayerNotificationSheet(
                       context,
                       item.notifKey!,
                       item.name,
@@ -75,7 +75,9 @@ class PrayerTimesContent extends ConsumerWidget {
           const SizedBox(height: 8),
         ],
         SectionLabel(
-          title: context.loc.homeForbiddenSalatTimes,
+          title: Localizations.localeOf(context).languageCode == 'ur'
+              ? 'ممنوعہ اوقات'
+              : 'Forbidden Times',
           palette: palette,
         ),
         const SizedBox(height: 8),

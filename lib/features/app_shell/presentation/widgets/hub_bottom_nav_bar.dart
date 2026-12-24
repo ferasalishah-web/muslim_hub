@@ -55,29 +55,60 @@ class HubBottomNavBar extends StatelessWidget {
         ),
       ),
       child: SafeArea(
-            top: false,
-            child: SizedBox(
-              height: 64,
-              child: Row(
+        top: false,
+        child: SizedBox(
+          height: 64,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final slotWidth = constraints.maxWidth / navItems.length;
+              const pillWidth = 56.0;
+              final pillStart =
+                  (currentIndex.clamp(0, navItems.length - 1) * slotWidth) +
+                  ((slotWidth - pillWidth) / 2);
+              final activeColor = HubColors.accentText(isDark);
+
+              return Stack(
                 children: [
-                  for (int i = 0; i < navItems.length; i++)
-                    Expanded(
-                      child: _NavItem(
-                        destination: navItems[i],
-                        isSelected: currentIndex == i,
-                        isDark: isDark,
-                        onTap: () {
-                          if (currentIndex != i) {
-                            AppShellLogics.onTabSwitch();
-                            onDestinationSelected(i);
-                          }
-                        },
+                  AnimatedPositionedDirectional(
+                    duration: const Duration(milliseconds: 280),
+                    curve: Curves.easeOutCubic,
+                    start: pillStart,
+                    top: 8,
+                    width: pillWidth,
+                    height: 32,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: activeColor.withValues(
+                          alpha: isDark ? 0.16 : 0.12,
+                        ),
+                        borderRadius: BorderRadius.circular(14),
                       ),
                     ),
+                  ),
+                  Row(
+                    children: [
+                      for (int i = 0; i < navItems.length; i++)
+                        Expanded(
+                          child: _NavItem(
+                            destination: navItems[i],
+                            isSelected: currentIndex == i,
+                            isDark: isDark,
+                            onTap: () {
+                              if (currentIndex != i) {
+                                AppShellLogics.onTabSwitch();
+                                onDestinationSelected(i);
+                              }
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
                 ],
-              ),
-            ),
+              );
+            },
           ),
+        ),
+      ),
         );
   }
 }
@@ -120,27 +151,21 @@ class _NavItem extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? activeColor.withValues(alpha: 0.12)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: AnimatedScale(
-              scale: isSelected ? 1.12 : 1.0,
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutBack,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
-                child: PhosphorIcon(
-                  isSelected ? destination.selectedIcon : destination.icon,
-                  key: ValueKey<bool>(isSelected),
-                  size: 24,
-                  color: isSelected ? activeColor : inactiveColor,
+          SizedBox(
+            height: 32,
+            child: Center(
+              child: AnimatedScale(
+                scale: isSelected ? 1.12 : 1.0,
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutBack,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  child: PhosphorIcon(
+                    isSelected ? destination.selectedIcon : destination.icon,
+                    key: ValueKey<bool>(isSelected),
+                    size: 24,
+                    color: isSelected ? activeColor : inactiveColor,
+                  ),
                 ),
               ),
             ),

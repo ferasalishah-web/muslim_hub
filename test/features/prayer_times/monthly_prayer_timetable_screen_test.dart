@@ -1,4 +1,5 @@
 import 'package:adhan/adhan.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -24,54 +25,58 @@ void main() {
   testWidgets('MonthlyPrayerTimetableScreen renders full sub-page bar and realistic solar drift', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final testDate = DateTime(2026, 11, 11);
+    // Fixed clock: the TODAY badge only renders when the displayed month is
+    // the real current month, so the assertion must not depend on wall time.
+    await withClock(Clock.fixed(DateTime(2026, 11, 11, 9)), () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final testDate = DateTime(2026, 11, 11);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-        ],
-        child: MaterialApp(
-          home: MonthlyPrayerTimetableScreen(
-            location: testLocation,
-            initialDate: testDate,
-            initialPrayer: Prayer.fajr,
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+          ],
+          child: MaterialApp(
+            home: MonthlyPrayerTimetableScreen(
+              location: testLocation,
+              initialDate: testDate,
+              initialPrayer: Prayer.fajr,
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // Verify sub-page bar title (Two words: Prayer Schedule)
-    expect(find.text('Prayer Schedule'), findsOneWidget);
+      // Verify sub-page bar title (Two words: Prayer Schedule)
+      expect(find.text('Prayer Schedule'), findsOneWidget);
 
-    // Verify month and city navigator
-    expect(find.text('November 2026 • Peshawar'), findsOneWidget);
+      // Verify month and city navigator
+      expect(find.text('November 2026 • Peshawar'), findsOneWidget);
 
-    // Verify prayer filter tabs render cleanly without Arabic/Urdu secondary badges
-    expect(find.text('Fajr'), findsWidgets);
-    expect(find.text('Sunrise'), findsWidgets);
-    expect(find.text('Dhuhr'), findsWidgets);
-    expect(find.text('الفجر'), findsNothing);
-    expect(find.text('الشروق'), findsNothing);
+      // Verify prayer filter tabs render cleanly without Arabic/Urdu badges
+      expect(find.text('Fajr'), findsWidgets);
+      expect(find.text('Sunrise'), findsWidgets);
+      expect(find.text('Dhuhr'), findsWidgets);
+      expect(find.text('الفجر'), findsNothing);
+      expect(find.text('الشروق'), findsNothing);
 
-    // Verify TODAY indicator is present
-    expect(find.text('TODAY'), findsOneWidget);
+      // Verify TODAY indicator is present
+      expect(find.text('TODAY'), findsOneWidget);
 
-    // Verify solar drift DOES NOT have the old bug (e.g. +14408 m)
-    expect(find.textContaining('14408'), findsNothing);
-    expect(find.textContaining('17289'), findsNothing);
+      // Verify solar drift DOES NOT have the old bug (e.g. +14408 m)
+      expect(find.textContaining('14408'), findsNothing);
+      expect(find.textContaining('17289'), findsNothing);
 
-    // Verify vs 1st metric label is present
-    expect(find.text('vs 1st'), findsWidgets);
+      // Verify vs 1st metric label is present
+      expect(find.text('vs 1st'), findsWidgets);
 
-    // Verify duration and Hijri info does not clip
-    expect(find.textContaining('Ends at Sunrise'), findsWidgets);
-    expect(find.textContaining('duration'), findsWidgets);
+      // Verify duration and Hijri info does not clip
+      expect(find.textContaining('Ends at Sunrise'), findsWidgets);
+      expect(find.textContaining('duration'), findsWidgets);
 
-    expect(tester.takeException(), isNull);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('MonthlyPrayerTimetableScreen switches prayers and supports All Prayers mode', (
@@ -137,48 +142,50 @@ void main() {
   testWidgets('MonthlyPrayerTimetableScreen tapping calendar icon opens date picker and banner jumps to today', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
-    final testDate = DateTime(2026, 11, 11);
+    await withClock(Clock.fixed(DateTime(2026, 11, 11, 9)), () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final testDate = DateTime(2026, 11, 11);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-        ],
-        child: MaterialApp(
-          home: MonthlyPrayerTimetableScreen(
-            location: testLocation,
-            initialDate: testDate,
-            initialPrayer: Prayer.dhuhr,
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+          ],
+          child: MaterialApp(
+            home: MonthlyPrayerTimetableScreen(
+              location: testLocation,
+              initialDate: testDate,
+              initialPrayer: Prayer.dhuhr,
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    // 1. Tapping month banner jumps to today
-    await tester.tap(find.text('November 2026 • Peshawar'));
-    await tester.pumpAndSettle();
-    expect(find.text('TODAY'), findsOneWidget);
+      // 1. Tapping month banner jumps to today
+      await tester.tap(find.text('November 2026 • Peshawar'));
+      await tester.pumpAndSettle();
+      expect(find.text('TODAY'), findsOneWidget);
 
-    // 2. Tapping top bar calendar icon opens date picker dialog
-    final calendarIconFinder = find.byWidgetPredicate(
-      (widget) =>
-          widget is PhosphorIcon && widget.icon == PhosphorIcons.calendarDots,
-    );
-    expect(calendarIconFinder, findsOneWidget);
-    await tester.tap(calendarIconFinder);
-    await tester.pumpAndSettle();
+      // 2. Tapping top bar calendar icon opens date picker dialog
+      final calendarIconFinder = find.byWidgetPredicate(
+        (widget) =>
+            widget is PhosphorIcon && widget.icon == PhosphorIcons.calendarDots,
+      );
+      expect(calendarIconFinder, findsOneWidget);
+      await tester.tap(calendarIconFinder);
+      await tester.pumpAndSettle();
 
-    // Date picker dialog should be open
-    expect(find.byType(DatePickerDialog), findsOneWidget);
+      // Date picker dialog should be open
+      expect(find.byType(DatePickerDialog), findsOneWidget);
 
-    // Tap cancel to close dialog
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
+      // Tap cancel to close dialog
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(DatePickerDialog), findsNothing);
-    expect(tester.takeException(), isNull);
+      expect(find.byType(DatePickerDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

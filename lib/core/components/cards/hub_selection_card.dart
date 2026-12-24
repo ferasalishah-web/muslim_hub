@@ -46,36 +46,22 @@ class HubSelectionCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final bgColor = isSelected
-        ? (isDark ? const Color(0xFF132820) : const Color(0xFFF0F8F4))
-        : (isDark ? const Color(0xFF161F1B) : Colors.white);
+        ? (isDark ? const Color(0xFF1F1C17) : const Color(0xFFF6F1E7))
+        : (isDark ? HubColors.darkSurface : Colors.white);
 
     final borderColor = isSelected
-        ? const Color(0xFF047857)
+        ? (isDark ? const Color(0xFFE2C67E) : const Color(0xFF9A762A))
         : HubColors.borderSubtle(isDark);
 
     final titleColor = isSelected
-        ? (isDark ? const Color(0xFF6EE7B7) : const Color(0xFF047857))
+        ? (isDark ? const Color(0xFFE7CE8E) : const Color(0xFF181715))
         : HubColors.textPrimary(isDark);
 
     final subtitleColor = isSelected
-        ? (isDark ? const Color(0xFFA7F3D0) : const Color(0xFF065F46))
+        ? (isDark ? const Color(0xFFD1C5AE) : const Color(0xFF5D5952))
         : HubColors.textSecondary(isDark);
 
-    final shadows = isSelected
-        ? [
-            BoxShadow(
-              color: const Color(0xFF047857).withValues(alpha: isDark ? 0.22 : 0.08),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ]
-        : [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.14 : 0.02),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ];
+    final shadows = const <BoxShadow>[];
 
     Widget? effectiveTrailing = trailing;
     if (effectiveTrailing == null && showCheckmark) {
@@ -86,20 +72,22 @@ class HubSelectionCard extends StatelessWidget {
         height: 24,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: isSelected ? const Color(0xFF047857) : Colors.transparent,
+          color: isSelected
+              ? (isDark ? const Color(0xFFE2C67E) : const Color(0xFF1C1A17))
+              : Colors.transparent,
           border: Border.all(
             color: isSelected
-                ? const Color(0xFF047857)
-                : (isDark ? Colors.white24 : const Color(0xFFCBD5E1)),
+                ? (isDark ? const Color(0xFFE2C67E) : const Color(0xFF1C1A17))
+                : (isDark ? Colors.white24 : const Color(0xFFD1CCC2)),
             width: isSelected ? 1.5 : 1.2,
           ),
         ),
         child: isSelected
-            ? const Center(
+            ? Center(
                 child: Icon(
                   Icons.check_rounded,
                   size: 15,
-                  color: Colors.white,
+                  color: isDark ? const Color(0xFF161513) : Colors.white,
                 ),
               )
             : null,
@@ -166,7 +154,7 @@ class HubSelectionCard extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: isSelected
-                                    ? const Color(0xFF047857)
+                                    ? const Color(0xFF9A762A)
                                         .withValues(alpha: isDark ? 0.35 : 0.12)
                                     : (isDark
                                         ? Colors.white.withValues(alpha: 0.08)
@@ -181,8 +169,8 @@ class HubSelectionCard extends StatelessWidget {
                                   fontWeight: FontWeight.w700,
                                   color: isSelected
                                       ? (isDark
-                                          ? const Color(0xFF6EE7B7)
-                                          : const Color(0xFF047857))
+                                          ? const Color(0xFFE7CE8E)
+                                          : const Color(0xFF9A762A))
                                       : HubColors.textMuted(isDark),
                                 ),
                               ),

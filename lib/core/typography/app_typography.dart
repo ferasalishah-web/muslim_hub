@@ -4,45 +4,45 @@ import 'package:muslim_hub/core/theme/app_colors.dart';
 /// Central Typography System for Muslim Hub.
 /// Follows strict quiet-luxury guidelines:
 /// - Urbanist for English / Latin script
-/// - Noto Nastaliq Urdu for Urdu script
-/// - Kitab (minimalist real-Arabic Naskh, SIL OFL) for Arabic & Quran script
+/// - IBM Plex Sans Arabic (SIL OFL 1.1) for minimal, zero-overlap Urdu UI & translations
+/// - DigitalKhattIndoPak (SIL OFL 1.1) for Arabic & Quran script
 abstract final class HubTypography {
   static const String englishFontFamily = 'Urbanist';
-  static const String urduFontFamily = 'Noto Nastaliq Urdu';
-  static const String arabicFontFamily = 'Kitab';
+  static const String urduFontFamily = 'IBM Plex Sans Arabic';
+  static const String indopakFontFamily = 'DigitalKhattIndoPak';
+  static const String arabicFontFamily = indopakFontFamily;
+  static const List<String> arabicFontFallback = [urduFontFamily];
 
   static const Set<String> _legacyArabicFontFamilies = {
     'IndoPak Nastaleeq',
+    'IndoPakNastaleeq',
+    'PDMSSaleemQuran',
     'PDMS Saleem Quran',
+    'UthmanicHafs',
   };
 
-  /// Normalizes legacy persisted font family values from earlier app releases
-  /// to the unified bundled minimalist real-Arabic [arabicFontFamily] (`Kitab`).
+  /// Normalizes any persisted font family values to Muslim Hub's sole
+  /// CMAP-verified IndoPak script ([indopakFontFamily] = `DigitalKhattIndoPak`).
   static String resolveArabicFontFamily(String? fontFamily) {
-    if (fontFamily == null ||
-        fontFamily.isEmpty ||
-        _legacyArabicFontFamilies.contains(fontFamily)) {
-      return arabicFontFamily;
-    }
-    return fontFamily;
+    return indopakFontFamily;
   }
 
-  /// Returns `true` when [fontFamily] resolves to the Arabic script family.
+  /// Returns `true` when [fontFamily] resolves to an Arabic Quran script family.
   static bool isArabicFontFamily(String? fontFamily) {
-    return fontFamily == arabicFontFamily ||
+    return fontFamily == indopakFontFamily ||
         _legacyArabicFontFamilies.contains(fontFamily);
   }
 
   /// Universal adaptive typography builder that keeps typography minimal,
   /// compact, and refined (quiet-luxury aesthetic) across Latin ('Urbanist')
-  /// and Urdu ('Noto Nastaliq Urdu') with equalized font sizes and zero vertical clipping.
+  /// and Urdu (urduFontFamily) with equalized font sizes and zero vertical clipping.
   static TextStyle adaptive(
     BuildContext context, {
     required double fontSize,
     FontWeight fontWeight = FontWeight.w400,
     Color? color,
     double englishHeight = 1.35,
-    double urduHeight = 1.65,
+    double urduHeight = 1.45,
     double letterSpacing = 0.0,
     double urduSizeDelta = 0.0,
   }) {
@@ -104,7 +104,11 @@ abstract final class HubTypography {
   }
 
   // --- Badges & Micro-Labels ---
-  static TextStyle badgeText(Color color, {double fontSize = 10.5, double letterSpacing = 0.8}) {
+  static TextStyle badgeText(
+    Color color, {
+    double fontSize = 10.5,
+    double letterSpacing = 0.8,
+  }) {
     return TextStyle(
       fontFamily: englishFontFamily,
       fontSize: fontSize,
@@ -114,14 +118,14 @@ abstract final class HubTypography {
     );
   }
 
-  // --- Sub-page / Detail Screen Headers (Clean & Compact) ---
+  // --- Sub-page / Detail Screen Headers (Clean & Minimal) ---
   static TextStyle subPageTitle(bool isDark) {
     return TextStyle(
       fontFamily: englishFontFamily,
-      fontSize: 18,
+      fontSize: 17,
       fontWeight: FontWeight.w600,
       color: HubColors.textPrimary(isDark),
-      letterSpacing: -0.3,
+      letterSpacing: -0.25,
     );
   }
 
@@ -139,10 +143,26 @@ abstract final class HubTypography {
   static TextStyle sectionHeader(bool isDark) {
     return TextStyle(
       fontFamily: englishFontFamily,
-      fontSize: 14,
-      fontWeight: FontWeight.w600,
+      fontSize: 14.5,
+      fontWeight: FontWeight.w700,
       color: HubColors.textSecondary(isDark),
-      letterSpacing: 0.1,
+      letterSpacing: -0.1,
+      height: 1.3,
+    );
+  }
+
+  /// Canonical locale-aware section heading style used across the entire app
+  /// (screens, card groups, and bottom sheets) via `HubSectionHeader`.
+  static TextStyle sectionHeading(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
+    return TextStyle(
+      fontFamily: isUrdu ? urduFontFamily : englishFontFamily,
+      fontSize: 14.5,
+      fontWeight: FontWeight.w700,
+      color: HubColors.textSecondary(isDark),
+      letterSpacing: isUrdu ? 0.0 : -0.1,
+      height: isUrdu ? 1.55 : 1.3,
     );
   }
 

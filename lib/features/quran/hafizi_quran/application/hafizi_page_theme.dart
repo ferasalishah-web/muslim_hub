@@ -79,9 +79,9 @@ class HafiziPageColors {
 
   static const lightMushaf = HafiziPageColors(
     background: Color(0xFFFFFFFF),
-    text: Color(0xFF141A17),
-    accent: Color(0xFF0F766E),
-    frame: Color(0xFF634E25),
+    text: Color(0xFF1C1A17),
+    accent: Color(0xFF9A762A),
+    frame: Color(0xFF8C7343),
   );
 
   static const sepia = HafiziPageColors(
@@ -124,10 +124,10 @@ class HafiziPageColors {
   );
 
   static const darkMushaf = HafiziPageColors(
-    background: Color(0xFF111212),
-    text: Color(0xFFF6F6F2),
-    accent: Color(0xFF94A3B8),
-    frame: Color(0xFF285853),
+    background: Color(0xFF11100E),
+    text: Color(0xFFF6F3EC),
+    accent: Color(0xFFE7CE8E),
+    frame: Color(0xFF3A3429),
     colorFilter: ColorFilter.matrix(<double>[
       -0.875, 0, 0, 0, 240,
       0, -0.878, 0, 0, 242,
@@ -138,16 +138,16 @@ class HafiziPageColors {
 
   static const classic = HafiziPageColors(
     background: Color(0xFFFAF7F2),
-    text: Color(0xFF181D1A),
-    accent: Color(0xFF0F766E),
-    frame: Color(0xFF634E25),
+    text: Color(0xFF1C1A17),
+    accent: Color(0xFF9A762A),
+    frame: Color(0xFF8C7343),
   );
 
   static const midnight = HafiziPageColors(
-    background: Color(0xFF111714),
-    text: Color(0xFFE4ECE8),
-    accent: Color(0xFF94A3B8),
-    frame: Color(0xFF285853),
+    background: Color(0xFF11100E),
+    text: Color(0xFFF3EFE6),
+    accent: Color(0xFFE7CE8E),
+    frame: Color(0xFF3A3429),
     colorFilter: ColorFilter.matrix(<double>[
       -0.875, 0, 0, 0, 240,
       0, -0.878, 0, 0, 242,

@@ -30,7 +30,6 @@ void main() {
       AppRoutes.asmaUnNabi,
       AppRoutes.developerSharedPrefs,
       AppRoutes.developerPanel,
-      AppRoutes.dailyPrayer,
       AppRoutes.readQuranHome,
       AppRoutes.listenQuranHome,
       AppRoutes.quranDetails,
@@ -46,8 +45,6 @@ void main() {
       AppRoutes.wuduProcedure,
       AppRoutes.wuduGuide,
       AppRoutes.completeNamazGuide,
-      AppRoutes.prayerCategory,
-      AppRoutes.prayerDetail,
     ];
 
     for (final route in registeredRoutes) {

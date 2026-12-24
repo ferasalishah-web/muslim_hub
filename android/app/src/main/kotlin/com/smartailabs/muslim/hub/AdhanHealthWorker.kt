@@ -43,7 +43,14 @@ class AdhanHealthWorker(
         private const val UNIQUE_RECOVERY_WORK_NAME = "muslim_hub_native_immediate_recovery_v1"
         private const val KEY_BOUNDARY_TARGET_MILLIS = "boundary_target_millis"
 
+        @Volatile
+        private var periodicEnsuredInProcess: Boolean = false
+
+        @Volatile
+        private var lastScheduledBoundaryMillis: Long = 0L
+
         fun ensureScheduled(context: Context) {
+            if (periodicEnsuredInProcess) return
             try {
                 val request = PeriodicWorkRequestBuilder<AdhanHealthWorker>(
                     2,
@@ -51,9 +58,10 @@ class AdhanHealthWorker(
                 ).build()
                 WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
                     UNIQUE_WORK_NAME,
-                    ExistingPeriodicWorkPolicy.UPDATE,
+                    ExistingPeriodicWorkPolicy.KEEP,
                     request,
                 )
+                periodicEnsuredInProcess = true
             } catch (_: Exception) {
                 // Non-fatal in unit-test or restricted environments
             }
@@ -68,6 +76,9 @@ class AdhanHealthWorker(
             delayMillis: Long,
             targetBoundaryMillis: Long,
         ) {
+            if (targetBoundaryMillis > 0L && targetBoundaryMillis == lastScheduledBoundaryMillis) {
+                return
+            }
             try {
                 val safeDelay = delayMillis.coerceAtLeast(2_000L)
                 val input = Data.Builder()
@@ -82,6 +93,7 @@ class AdhanHealthWorker(
                     ExistingWorkPolicy.REPLACE,
                     request,
                 )
+                lastScheduledBoundaryMillis = targetBoundaryMillis
             } catch (_: Exception) {}
         }
 

@@ -39,13 +39,13 @@ void main() {
       find.byWidgetPredicate(
         (w) =>
             w is TextField &&
-            w.decoration?.hintText?.contains('Search 300+ Duas') == true,
+            w.decoration?.hintText?.contains('Search duas') == true,
       ),
       findsOneWidget,
     );
 
     // Hero card
-    expect(find.text('DAILY SUPPLICATION'), findsOneWidget);
+    expect(find.text('Daily Supplication'), findsOneWidget);
 
     // Category pills
     expect(find.byType(DuaCategoryPills), findsOneWidget);
@@ -53,7 +53,7 @@ void main() {
 
     // Dua cards (scroll if below fold on compact test viewport)
     await tester.scrollUntilVisible(
-      find.byType(DuaCard),
+      find.byType(DuaCard).first,
       200,
       scrollable: find.byType(Scrollable).first,
     );
@@ -75,7 +75,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     // Daily hero card disappears during search
-    expect(find.text('DAILY SUPPLICATION'), findsNothing);
+    expect(find.text('Daily Supplication'), findsNothing);
 
     // Result card is shown
     expect(find.text('Sayyid al-Istighfar (Chief of Forgiveness)'), findsOneWidget);
@@ -84,7 +84,7 @@ void main() {
     await tester.enterText(searchField, '');
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('DAILY SUPPLICATION'), findsOneWidget);
+    expect(find.text('Daily Supplication'), findsOneWidget);
   });
 }
 

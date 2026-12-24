@@ -84,7 +84,7 @@ class _AdhanStatusHeroCardState extends ConsumerState<AdhanStatusHeroCard>
     final isHealthy = reliability.coreHealthy;
     final allFourPassed = reliability.allCorePassed;
     final statusAccent = allFourPassed
-        ? (isDark ? const Color(0xFF34D399) : HubColors.sagePrimary)
+        ? (isDark ? const Color(0xFFE7CE8E) : HubColors.sagePrimary)
         : (isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309));
 
     String formatPrayerTime(DateTime t) =>
@@ -551,7 +551,7 @@ class _SafeguardShieldChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final okColor = isDark ? const Color(0xFF34D399) : const Color(0xFF047857);
+    final okColor = isDark ? const Color(0xFFE7CE8E) : const Color(0xFF9A762A);
     final warnColor =
         isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
     final color = ok ? okColor : warnColor;

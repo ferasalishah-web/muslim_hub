@@ -1,0 +1,3 @@
+# Keeps assets/data/ directory tracked so open-source clones build cleanly
+# while local-only protected script_pack.bin stays gitignored.
+

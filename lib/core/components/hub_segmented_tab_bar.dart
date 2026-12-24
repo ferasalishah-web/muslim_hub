@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:muslim_hub/core/design_system/hub_design_tokens.dart';
 import 'package:muslim_hub/core/theme/app_colors.dart';
 import 'package:muslim_hub/core/theme/hub_physics.dart';
 import 'package:muslim_hub/core/theme/hub_spacing.dart';
@@ -38,7 +39,7 @@ class HubSegmentedTabBar extends StatelessWidget {
     this.margin,
     this.height = HubSpacing.segmentedBarHeight,
     this.activeColor,
-    this.activeTextColor = Colors.white,
+    this.activeTextColor,
     this.isScrollable = false,
   }) : assert(
          richItems != null || items.length > 0,
@@ -63,11 +64,11 @@ class HubSegmentedTabBar extends StatelessWidget {
   /// Overall height of the segmented bar (defaults to 44dp).
   final double height;
 
-  /// Override active pill color (defaults to [HubColors.sagePrimary]).
+  /// Override active pill color (defaults to [HubDesignTokens.primaryButtonBg]).
   final Color? activeColor;
 
-  /// Text color on the active pill (defaults to white).
-  final Color activeTextColor;
+  /// Text color on the active pill (defaults to [HubDesignTokens.primaryButtonFg]).
+  final Color? activeTextColor;
 
   /// Enables smooth horizontal scrolling inside the enclosed track for 5+ tabs.
   final bool isScrollable;
@@ -76,7 +77,26 @@ class HubSegmentedTabBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
-    final pillColor = activeColor ?? HubColors.sagePrimary;
+    final isDefaultDark = isDark && activeColor == null;
+    final pillColor = activeColor ??
+        (isDark
+            ? const Color(0xFF28241E)
+            : HubDesignTokens.primaryButtonBg(false));
+    final pillBorder = isDefaultDark
+        ? Border.all(
+            color: HubColors.goldAccent.withValues(alpha: 0.45),
+            width: 1.0,
+          )
+        : null;
+    final resolvedActiveText = activeTextColor ??
+        (isDark ? HubColors.goldSoft : HubDesignTokens.primaryButtonFg(false));
+    final inactiveTextColor = isDark
+        ? const Color(0xFFB8B2A6)
+        : HubColors.textSecondary(false);
+    final trayColor = isDark ? const Color(0xFF151412) : HubColors.surface(false);
+    final trayBorderColor = isDark
+        ? const Color(0xFF2A2722)
+        : HubColors.border(false);
 
     final resolvedItems = richItems ??
         items.map((label) => HubTabItem(label: label)).toList(growable: false);
@@ -104,11 +124,14 @@ class HubSegmentedTabBar extends StatelessWidget {
               ? BoxDecoration(
                   color: isSelected ? pillColor : Colors.transparent,
                   borderRadius: BorderRadius.circular(HubSpacing.radiusMd),
+                  border: isSelected ? pillBorder : null,
                   boxShadow: isSelected
                       ? [
                           BoxShadow(
-                            color: pillColor.withValues(alpha: 0.24),
-                            blurRadius: 8,
+                            color: isDark
+                                ? Colors.black.withValues(alpha: 0.35)
+                                : pillColor.withValues(alpha: 0.20),
+                            blurRadius: 6,
                             offset: const Offset(0, 2),
                           ),
                         ]
@@ -123,9 +146,7 @@ class HubSegmentedTabBar extends StatelessWidget {
                 Icon(
                   item.icon,
                   size: 14.5,
-                  color: isSelected
-                      ? activeTextColor
-                      : HubColors.textSecondary(isDark),
+                  color: isSelected ? resolvedActiveText : inactiveTextColor,
                 ),
                 const SizedBox(width: HubSpacing.compact),
               ],
@@ -140,9 +161,7 @@ class HubSegmentedTabBar extends StatelessWidget {
                     fontFamily: isUrdu ? HubTypography.urduFontFamily : 'Urbanist',
                     fontSize: 13,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                    color: isSelected
-                        ? activeTextColor
-                        : HubColors.textSecondary(isDark),
+                    color: isSelected ? resolvedActiveText : inactiveTextColor,
                     letterSpacing: isUrdu ? 0.0 : -0.15,
                     height: isUrdu ? 1.55 : 1.25,
                   ),
@@ -156,7 +175,7 @@ class HubSegmentedTabBar extends StatelessWidget {
                     fontFamily: HubTypography.arabicFontFamily,
                     fontSize: 11,
                     color: isSelected
-                        ? activeTextColor.withValues(alpha: 0.85)
+                        ? resolvedActiveText.withValues(alpha: 0.85)
                         : HubColors.textMuted(isDark),
                   ),
                 ),
@@ -172,11 +191,11 @@ class HubSegmentedTabBar extends StatelessWidget {
       margin: margin ?? EdgeInsets.zero,
       padding: const EdgeInsets.all(HubSpacing.xxs),
       decoration: BoxDecoration(
-        color: HubColors.surface(isDark),
+        color: trayColor,
         borderRadius: BorderRadius.circular(HubSpacing.radiusLg),
         border: Border.all(
-          color: HubColors.borderSubtle(isDark),
-          width: 0.8,
+          color: trayBorderColor,
+          width: 1.0,
         ),
       ),
       child: isScrollable
@@ -206,10 +225,13 @@ class HubSegmentedTabBar extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: pillColor,
                           borderRadius: BorderRadius.circular(HubSpacing.radiusMd),
+                          border: pillBorder,
                           boxShadow: [
                             BoxShadow(
-                              color: pillColor.withValues(alpha: 0.24),
-                              blurRadius: 8,
+                              color: isDark
+                                  ? Colors.black.withValues(alpha: 0.35)
+                                  : pillColor.withValues(alpha: 0.20),
+                              blurRadius: 6,
                               offset: const Offset(0, 2),
                             ),
                           ],

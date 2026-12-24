@@ -2,13 +2,13 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:muslim_hub/core/theme/app_theme.dart';
 import 'package:muslim_hub/core/components/app_info_dialog.dart';
 import 'package:muslim_hub/core/components/cancel_button.dart';
 import 'package:muslim_hub/core/components/hub_toast.dart';
 import 'package:muslim_hub/core/constants/app_branding.dart';
+import 'package:muslim_hub/core/design_system/hub_design_system.dart';
 import 'package:muslim_hub/core/navigation/app_routes.dart';
-import 'package:muslim_hub/core/theme/app_colors.dart';
+import 'package:muslim_hub/core/theme/app_theme.dart';
 import 'package:muslim_hub/core/theme/hub_physics.dart';
 import 'package:muslim_hub/data/repositories/quran_api_repository.dart';
 import 'package:muslim_hub/features/quran/domain/bundled_editions.dart';
@@ -57,9 +57,9 @@ class QuranViewSettingsScreen extends ConsumerWidget {
         previewTranslationAsync.asData?.value[1];
 
     return Scaffold(
-      backgroundColor: HubColors.surface(isDark),
+      backgroundColor: HubColors.background(isDark),
       appBar: SettingsAppBar(
-        title: context.loc.quranViewSettings,
+        title: isUrdu ? 'قرآن سیٹنگز' : 'Reading View',
         palette: palette,
       ),
       body: Center(
@@ -88,12 +88,12 @@ class QuranViewSettingsScreen extends ConsumerWidget {
                   notifier.setTranslationFontSize(translationSize);
                 },
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sectionGap),
               _SectionHeader(
-                title: isUrdu ? 'رسم الخط اور سائز' : 'TYPOGRAPHY & SIZING',
+                title: isUrdu ? 'رسم الخط' : 'Typography',
               ),
               QuranSettingTileCard(
-                icon: PhosphorIcons.textAaBold,
+                icon: PhosphorIcons.textAa,
                 title: context.loc.arabicFontSize,
                 valueBadge: '${settings.arabicFontSize.toInt()} pt',
                 bottomControl: _buildStepperSlider(
@@ -107,19 +107,25 @@ class QuranViewSettingsScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               QuranSettingTileCard(
-                icon: PhosphorIcons.translateBold,
+                icon: HubIcons.language,
                 title: context.loc.showTranslation,
-                subtitle: context.loc.toggleTranslationVisibility,
-                trailing: CupertinoSwitch(
-                  value: settings.showTranslation,
-                  activeTrackColor: HubColors.sagePrimary,
-                  onChanged: notifier.toggleTranslation,
+                subtitle: isUrdu
+                    ? 'آیت کا ترجمہ دکھائیں'
+                    : 'Display verse translation',
+                trailing: Transform.scale(
+                  scale: 0.84,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: CupertinoSwitch(
+                    value: settings.showTranslation,
+                    activeTrackColor: palette.accent,
+                    onChanged: notifier.toggleTranslation,
+                  ),
                 ),
               ),
               if (settings.showTranslation) ...[
                 const SizedBox(height: 10),
                 QuranSettingTileCard(
-                  icon: PhosphorIcons.textTBold,
+                  icon: PhosphorIcons.textT,
                   title: context.loc.translationFontSize,
                   valueBadge: '${settings.translationFontSize.toInt()} pt',
                   bottomControl: _buildStepperSlider(
@@ -132,16 +138,16 @@ class QuranViewSettingsScreen extends ConsumerWidget {
                   ),
                 ),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sectionGap),
               _SectionHeader(
-                title: isUrdu ? 'ترجمہ اور قاری' : 'TRANSLATION & VOICE',
+                title: isUrdu ? 'ترجمہ اور آواز' : 'Audio & Text',
               ),
               QuranSettingTileCard(
-                icon: PhosphorIcons.booksBold,
+                icon: HubIcons.mushaf,
                 title: context.loc.translationEdition,
                 subtitle: selectedEditionName,
-                trailing: PhosphorIcon(
-                  PhosphorIcons.caretRightBold,
+                trailing: Icon(
+                  HubIcons.chevron(context),
                   size: 16,
                   color: HubColors.textMuted(isDark),
                 ),
@@ -151,11 +157,11 @@ class QuranViewSettingsScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               QuranSettingTileCard(
-                icon: PhosphorIcons.microphoneStageBold,
+                icon: PhosphorIcons.microphoneStage,
                 title: context.loc.changeReciter,
                 subtitle: isUrdu ? reciter.name : reciter.englishName,
-                trailing: PhosphorIcon(
-                  PhosphorIcons.caretRightBold,
+                trailing: Icon(
+                  HubIcons.chevron(context),
                   size: 16,
                   color: HubColors.textMuted(isDark),
                 ),
@@ -163,17 +169,19 @@ class QuranViewSettingsScreen extends ConsumerWidget {
                   AppRoutes.chooseReciter,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: HubSpacing.sectionGap),
               _SectionHeader(
-                title: isUrdu ? 'ترجیحات' : 'PREFERENCES',
+                title: isUrdu ? 'ترجیحات' : 'Preferences',
               ),
               QuranSettingTileCard(
-                icon: PhosphorIcons.arrowCounterClockwiseBold,
-                iconColor: const Color(0xFFEF4444),
+                icon: HubIcons.reset,
+                iconColor: HubColors.error,
                 title: context.loc.resetToDefault,
-                subtitle: context.loc.resetToDefaultSubtitle,
-                trailing: PhosphorIcon(
-                  PhosphorIcons.caretRightBold,
+                subtitle: isUrdu
+                    ? 'ڈیفالٹ ترتیبات بحال کریں'
+                    : 'Restore default settings',
+                trailing: Icon(
+                  HubIcons.chevron(context),
                   size: 16,
                   color: HubColors.textMuted(isDark),
                 ),
@@ -194,10 +202,11 @@ class QuranViewSettingsScreen extends ConsumerWidget {
     required double max,
     required ValueChanged<double> onChanged,
   }) {
+    final goldTint = HubDesignTokens.iconForeground(isDark);
     return Row(
       children: [
         _StepperButton(
-          icon: PhosphorIcons.minusBold,
+          icon: PhosphorIcons.minus,
           isEnabled: value > min,
           onTap: () {
             HapticFeedback.selectionClick();
@@ -210,15 +219,14 @@ class QuranViewSettingsScreen extends ConsumerWidget {
         Expanded(
           child: SliderTheme(
             data: SliderTheme.of(context).copyWith(
-              trackHeight: 3.5,
-              activeTrackColor: HubColors.sagePrimary,
-              inactiveTrackColor: isDark
-                  ? const Color(0xFF22312A)
-                  : const Color(0xFFE2E8F0),
-              thumbColor: HubColors.sagePrimary,
-              overlayColor: HubColors.sagePrimary.withValues(alpha: 0.12),
+              trackHeight: 4.0,
+              activeTrackColor: goldTint,
+              inactiveTrackColor: HubColors.borderSubtle(isDark),
+              thumbColor: goldTint,
+              overlayColor: goldTint.withValues(alpha: 0.14),
+              tickMarkShape: SliderTickMarkShape.noTickMark,
               thumbShape: const RoundSliderThumbShape(
-                enabledThumbRadius: 7,
+                enabledThumbRadius: 7.5,
                 elevation: 0,
                 pressedElevation: 0,
               ),
@@ -229,15 +237,13 @@ class QuranViewSettingsScreen extends ConsumerWidget {
               min: min,
               max: max,
               divisions: (max - min).toInt(),
-              onChanged: (v) {
-                onChanged(v);
-              },
+              onChanged: onChanged,
             ),
           ),
         ),
         const SizedBox(width: 8),
         _StepperButton(
-          icon: PhosphorIcons.plusBold,
+          icon: PhosphorIcons.plus,
           isEnabled: value < max,
           onTap: () {
             HapticFeedback.selectionClick();
@@ -342,19 +348,9 @@ class _SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontFamily: 'Urbanist',
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          color: isDark ? const Color(0xFF6EE7B7) : const Color(0xFF055C43),
-          letterSpacing: 0.8,
-        ),
-      ),
+    return HubSectionHeader(
+      title: title,
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, HubSpacing.sectionHeaderGap),
     );
   }
 }

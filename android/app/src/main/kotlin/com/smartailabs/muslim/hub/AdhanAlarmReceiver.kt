@@ -63,6 +63,32 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
                 return
             }
 
+            ACTION_MARK_PRAYED -> {
+                val key = intent.getStringExtra(EXTRA_PRAYER_KEY) ?: ""
+                val work = Runnable {
+                    if (key.isNotEmpty()) {
+                        NativeAmalLogger.markPrayerLoggedToday(appContext, key)
+                        PrayerCountdownNotifier.update(appContext)
+                        MainActivity.notifyAmalUpdated()
+                    }
+                }
+                if (inlineExecutionForTest) {
+                    work.run()
+                    return
+                }
+                AdhanWakeLockHolder.acquire(appContext, 6_000L)
+                val pendingResult = goAsync()
+                BG_EXECUTOR.execute {
+                    try {
+                        work.run()
+                    } finally {
+                        AdhanWakeLockHolder.release()
+                        pendingResult.finish()
+                    }
+                }
+                return
+            }
+
             ACTION_TOGGLE_MUTE_NEXT -> {
                 val key = intent.getStringExtra(EXTRA_PRAYER_KEY) ?: ""
                 val triggerAt = intent.getLongExtra(EXTRA_TRIGGER_AT, 0L)
@@ -129,46 +155,16 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
                 }
 
                 // Dispatch Adhan audio/notification FIRST so syncEngine never races or delays it.
-                if (soundMode == "silent") {
-                    postSilentNotification(appContext, id, title, body)
-                    AdhanWakeLockHolder.release()
-                } else if (lagMs > FULL_ADHAN_WINDOW_MS) {
-                    postFallbackNotification(
-                        context = appContext,
-                        id = id,
-                        title = title,
-                        body = body,
-                        soundMode = "default",
-                        volumeType = "notification",
-                        prayerKey = prayerKey,
-                    )
-                    AdhanWakeLockHolder.release()
-                } else {
-                    val serviceIntent = Intent(appContext, AdhanForegroundService::class.java).apply {
-                        action = AdhanForegroundService.ACTION_START_ADHAN
-                        putExtra(EXTRA_ID, id)
-                        putExtra(EXTRA_TITLE, title)
-                        putExtra(EXTRA_BODY, body)
-                        putExtra(EXTRA_SOUND_MODE, soundMode)
-                        putExtra(EXTRA_VOLUME_TYPE, volumeType)
-                        putExtra(EXTRA_PRAYER_KEY, prayerKey)
-                    }
-                    try {
-                        ContextCompat.startForegroundService(appContext, serviceIntent)
-                    } catch (_: Exception) {
-                        // Fail-safe on Android 12+/14+ or strict OEMs (HiOS/MIUI/ColorOS)
-                        postFallbackNotification(
-                            context = appContext,
-                            id = id,
-                            title = title,
-                            body = body,
-                            soundMode = soundMode,
-                            volumeType = volumeType,
-                            prayerKey = prayerKey,
-                        )
-                        AdhanWakeLockHolder.release()
-                    }
-                }
+                dispatchAdhanIfNotAlreadyFired(
+                    context = appContext,
+                    id = id,
+                    triggerAt = triggerAt,
+                    title = title,
+                    body = body,
+                    soundMode = soundMode,
+                    volumeType = volumeType,
+                    prayerKey = prayerKey,
+                )
 
                 // Chain next 48h alarms + roll countdown notification forward past this prayer boundary
                 val effectiveNow = maxOf(NativeClock.now(), triggerAt + 1_500L)
@@ -357,6 +353,7 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
         const val ACTION_ROLLOVER_COUNTDOWN = "com.smartailabs.muslim.hub.ACTION_ROLLOVER_COUNTDOWN"
         const val ACTION_REFRESH_PROGRESS = "com.smartailabs.muslim.hub.ACTION_REFRESH_PROGRESS"
         const val ACTION_TOGGLE_MUTE_NEXT = "com.smartailabs.muslim.hub.ACTION_TOGGLE_MUTE_NEXT"
+        const val ACTION_MARK_PRAYED = "com.smartailabs.muslim.hub.ACTION_MARK_PRAYED"
 
         const val EXTRA_ID = "id"
         const val EXTRA_TRIGGER_AT = "triggerAtMillis"
@@ -373,9 +370,91 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
 
         private const val FULL_ADHAN_WINDOW_MS = 15 * 60 * 1000L
         private const val MAX_BANNER_WINDOW_MS = 45 * 60 * 1000L
+        private const val DEDUP_PREFS = "muslim_hub_adhan_dispatch_dedup"
+        private const val KEY_LAST_FIRED_TOKEN = "last_fired_token"
         private const val SILENT_CHANNEL_ID = "prayer_silent_v4"
         private const val FALLBACK_ADHAN_ALARM_CHANNEL_ID = "prayer_adhan_azan1_v4_alarm"
         private const val FALLBACK_ADHAN_NOTIF_CHANNEL_ID = "prayer_adhan_azan1_v4_notif"
         private const val FALLBACK_DEFAULT_CHANNEL_ID = "prayer_default_v4"
+
+        /**
+         * Idempotently claims and dispatches an Adhan alert so dual triggers
+         * (AlarmManager + ForegroundService boundary guard) never double-play the same prayer.
+         * Returns true if this call claimed and dispatched the alert.
+         */
+        @Synchronized
+        fun dispatchAdhanIfNotAlreadyFired(
+            context: Context,
+            id: Int,
+            triggerAt: Long,
+            title: String,
+            body: String,
+            soundMode: String,
+            volumeType: String,
+            prayerKey: String,
+        ): Boolean {
+            val appContext = context.applicationContext ?: context
+            if (id != 9999 && triggerAt > 0L) {
+                val token = "$prayerKey:$triggerAt"
+                val storageCtx = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+                    !appContext.isDeviceProtectedStorage
+                ) {
+                    appContext.createDeviceProtectedStorageContext()
+                } else {
+                    appContext
+                }
+                val prefs = storageCtx.getSharedPreferences(DEDUP_PREFS, Context.MODE_PRIVATE)
+                if (prefs.getString(KEY_LAST_FIRED_TOKEN, null) == token) {
+                    AdhanWakeLockHolder.release()
+                    return false
+                }
+                prefs.edit().putString(KEY_LAST_FIRED_TOKEN, token).apply()
+            }
+
+            val lagMs = NativeClock.now() - triggerAt
+            if (soundMode == "silent") {
+                AdhanAlarmReceiver().postSilentNotification(appContext, id, title, body)
+                AdhanWakeLockHolder.release()
+                return true
+            }
+            if (lagMs > FULL_ADHAN_WINDOW_MS) {
+                AdhanAlarmReceiver().postFallbackNotification(
+                    context = appContext,
+                    id = id,
+                    title = title,
+                    body = body,
+                    soundMode = "default",
+                    volumeType = "notification",
+                    prayerKey = prayerKey,
+                )
+                AdhanWakeLockHolder.release()
+                return true
+            }
+
+            val serviceIntent = Intent(appContext, AdhanForegroundService::class.java).apply {
+                action = AdhanForegroundService.ACTION_START_ADHAN
+                putExtra(EXTRA_ID, id)
+                putExtra(EXTRA_TITLE, title)
+                putExtra(EXTRA_BODY, body)
+                putExtra(EXTRA_SOUND_MODE, soundMode)
+                putExtra(EXTRA_VOLUME_TYPE, volumeType)
+                putExtra(EXTRA_PRAYER_KEY, prayerKey)
+            }
+            try {
+                ContextCompat.startForegroundService(appContext, serviceIntent)
+            } catch (_: Exception) {
+                AdhanAlarmReceiver().postFallbackNotification(
+                    context = appContext,
+                    id = id,
+                    title = title,
+                    body = body,
+                    soundMode = soundMode,
+                    volumeType = volumeType,
+                    prayerKey = prayerKey,
+                )
+                AdhanWakeLockHolder.release()
+            }
+            return true
+        }
     }
 }
