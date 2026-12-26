@@ -436,5 +436,59 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    test(
+      'PrayerSnapshot.activeStripPrayer advances cleanly through Sunrise and all 5 prayers',
+      () {
+        final date = DateTime(2026, 12, 26);
+        final yesterday = createFakePrayerTimes(date.subtract(const Duration(days: 1)));
+        final today = createFakePrayerTimes(date);
+        final tomorrow = createFakePrayerTimes(date.add(const Duration(days: 1)));
+
+        PrayerSnapshot snapAt(DateTime t) => PrayerSnapshot.fromPrayerTimes(
+          now: t,
+          yesterday: yesterday,
+          today: today,
+          tomorrow: tomorrow,
+        )!;
+
+        // Before Fajr -> Isha strip active, next fard is Fajr
+        final beforeFajr = snapAt(today.fajr.subtract(const Duration(minutes: 10)));
+        expect(beforeFajr.activeStripPrayer, Prayer.isha);
+        expect(beforeFajr.nextPrayer, Prayer.fajr);
+
+        // Exact Fajr start -> Fajr active, next fard is Dhuhr
+        final atFajr = snapAt(today.fajr);
+        expect(atFajr.activeStripPrayer, Prayer.fajr);
+        expect(atFajr.nextPrayer, Prayer.dhuhr);
+
+        // After Sunrise -> Sunrise strip active, next fard stays Dhuhr
+        final afterSunrise = snapAt(today.sunrise.add(const Duration(minutes: 30)));
+        expect(afterSunrise.activeStripPrayer, Prayer.sunrise);
+        expect(afterSunrise.previousPrayer, Prayer.fajr);
+        expect(afterSunrise.nextPrayer, Prayer.dhuhr);
+
+        // Dhuhr -> Dhuhr active, next fard is Asr
+        final atDhuhr = snapAt(today.dhuhr);
+        expect(atDhuhr.activeStripPrayer, Prayer.dhuhr);
+        expect(atDhuhr.nextPrayer, Prayer.asr);
+
+        // Asr -> Asr active, next fard is Maghrib
+        final atAsr = snapAt(today.asr);
+        expect(atAsr.activeStripPrayer, Prayer.asr);
+        expect(atAsr.nextPrayer, Prayer.maghrib);
+
+        // Maghrib -> Maghrib active, next fard is Isha
+        final atMaghrib = snapAt(today.maghrib);
+        expect(atMaghrib.activeStripPrayer, Prayer.maghrib);
+        expect(atMaghrib.nextPrayer, Prayer.isha);
+
+        // After Isha -> Isha active, next fard is tomorrow's Fajr
+        final afterIsha = snapAt(today.isha.add(const Duration(minutes: 15)));
+        expect(afterIsha.activeStripPrayer, Prayer.isha);
+        expect(afterIsha.nextPrayer, Prayer.fajr);
+        expect(afterIsha.nextPrayerTime, tomorrow.fajr);
+      },
+    );
   });
 }

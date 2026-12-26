@@ -333,7 +333,7 @@ class _HomeSanctuaryHeaderState extends ConsumerState<HomeSanctuaryHeader>
                   if (snapshot != null)
                     _SanctuaryPrayerStrip(
                       today: snapshot.today,
-                      activePrayer: snapshot.previousPrayer,
+                      activePrayer: snapshot.activeStripPrayer,
                       format: format,
                       isFriday: isFriday,
                       isUrdu: isUrdu,

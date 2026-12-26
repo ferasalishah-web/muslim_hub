@@ -375,8 +375,9 @@ class BookmarkEmptyArch extends StatelessWidget {
     final fontFamily = isUrdu ? urduFontFamily : 'Urbanist';
     return Center(
       key: const Key('quran-bookmarks-empty'),
-      child: Padding(
-        padding: const EdgeInsets.all(32),
+      child: SingleChildScrollView(
+        physics: kHubScrollPhysics,
+        padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -4,7 +4,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hooks_riverpod/legacy.dart';
 import 'package:muslim_hub/core/constants/app_branding.dart';
 import 'package:muslim_hub/core/navigation/analytics_screen_names.dart';
+import 'package:muslim_hub/core/providers/current_day_provider.dart';
 import 'package:muslim_hub/core/services/in_app_update_service.dart';
+import 'package:muslim_hub/features/home/application/home_provider.dart';
 import 'package:muslim_hub/data/services/analytics_service.dart';
 import 'package:muslim_hub/l10n/app_localization_ext.dart';
 import 'package:muslim_hub/features/app_shell/presentation/widgets/hub_bottom_nav_bar.dart';
@@ -32,7 +34,8 @@ class AppShellScreen extends ConsumerStatefulWidget {
   }
 }
 
-class _AppShellScreenState extends ConsumerState<AppShellScreen> {
+class _AppShellScreenState extends ConsumerState<AppShellScreen>
+    with WidgetsBindingObserver {
   static const _navigationScreenNames = <String>[
     AnalyticsScreenNames.home,
     AnalyticsScreenNames.quran,
@@ -45,12 +48,30 @@ class _AppShellScreenState extends ConsumerState<AppShellScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // Check for updates after the first frame (silent background flexible update)
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         InAppUpdateService.instance.checkForUpdate(context);
       }
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      // Timers suspend while Android backgrounds/sleeps the app — force an
+      // instant clock & calendar-day refresh so Home never shows yesterday's
+      // prayer table or Hijri date.
+      ref.invalidate(currentDayProvider);
+      ref.invalidate(homeLiveTimeProvider);
+    }
   }
 
   void _showExitConfirmation(BuildContext context) {

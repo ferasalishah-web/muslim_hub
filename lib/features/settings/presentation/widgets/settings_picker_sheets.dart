@@ -818,7 +818,7 @@ class _RateAppSheetBodyState extends ConsumerState<_RateAppSheetBody> {
       );
     } else {
       analytics.logSettingsFeedbackTapped();
-      var version = '2.1.0';
+      var version = '2.1.1';
       try {
         final info = await PackageInfo.fromPlatform();
         version = info.version;

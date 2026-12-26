@@ -14,8 +14,8 @@ final packageInfoProvider = Provider<PackageInfo>((ref) {
   return PackageInfo(
     appName: 'Muslim Hub',
     packageName: 'com.smartailabs.muslim.hub',
-    version: '2.1.0',
-    buildNumber: '21',
+    version: '2.1.1',
+    buildNumber: '22',
     buildSignature: '',
   );
 });

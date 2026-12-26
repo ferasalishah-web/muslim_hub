@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:muslim_hub/core/components/hub_toast.dart';
 import 'package:muslim_hub/core/navigation/analytics_screen_names.dart';
@@ -137,33 +138,51 @@ class _HubLocationSetupPanelState extends ConsumerState<HubLocationSetupPanel> {
     if (_updatingAutomatic) return;
     setState(() => _updatingAutomatic = true);
 
-    var updated = false;
+    LocationUpdateResult result = LocationUpdateResult.failed;
     try {
-      updated = await ref
+      result = await ref
           .read(userLocationNotifierProvider.notifier)
-          .updateUserLocation();
+          .updateUserLocationWithStatus();
     } catch (_) {
-      updated = false;
+      result = LocationUpdateResult.failed;
     }
 
     if (!mounted) return;
     setState(() => _updatingAutomatic = false);
-    if (updated) {
-      final location = ref.read(userLocationNotifierProvider);
-      setState(() {
-        _country = location?.country;
-        _countryCode = location?.countryCode;
-        _city = location?.city;
-      });
-      if (widget.logAnalytics) {
-        ref
-            .read(analyticsServiceProvider)
-            .logSettingsLocationChangedToAutomatic();
-      }
-      if (location != null) widget.onLocationUpdated?.call(location);
-      showHubToast(context, context.loc.locationUpdated);
-    } else {
-      showHubToast(context, context.loc.locationPermissionDenied);
+    final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
+    switch (result) {
+      case LocationUpdateResult.success:
+        final location = ref.read(userLocationNotifierProvider);
+        setState(() {
+          _country = location?.country;
+          _countryCode = location?.countryCode;
+          _city = location?.city;
+        });
+        if (widget.logAnalytics) {
+          ref
+              .read(analyticsServiceProvider)
+              .logSettingsLocationChangedToAutomatic();
+        }
+        if (location != null) widget.onLocationUpdated?.call(location);
+        showHubToast(context, context.loc.locationUpdated);
+      case LocationUpdateResult.serviceDisabled:
+        showHubToast(
+          context,
+          isUrdu
+              ? 'براہ کرم لوکیشن (GPS) آن کریں اور دوبارہ کوشش کریں'
+              : 'Please turn on Location (GPS) to detect your village.',
+        );
+        await Geolocator.openLocationSettings();
+      case LocationUpdateResult.permissionDenied:
+      case LocationUpdateResult.permissionDeniedForever:
+        showHubToast(context, context.loc.locationPermissionDenied);
+      case LocationUpdateResult.failed:
+        showHubToast(
+          context,
+          isUrdu
+              ? 'لوکیشن نہیں مل سکی، دستی طور پر تلاش کریں'
+              : 'Could not detect GPS location. Try manual search.',
+        );
     }
   }
 

@@ -11,6 +11,17 @@ import 'package:muslim_hub/data/services/worldwide_place_search_service.dart';
 import 'package:muslim_hub/features/prayer_times/application/prayer_times_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Result of an automatic GPS location request so the UI can give honest,
+/// actionable feedback (e.g. opening Location settings when GPS is OFF)
+/// instead of misleadingly saying "permission denied".
+enum LocationUpdateResult {
+  success,
+  serviceDisabled,
+  permissionDenied,
+  permissionDeniedForever,
+  failed,
+}
+
 final userLocationNotifierProvider =
     NotifierProvider<UserLocationNotifier, UserLocation?>(
       UserLocationNotifier.new,
@@ -101,22 +112,25 @@ class UserLocationNotifier extends Notifier<UserLocation?> {
 
   /// Resolves GPS coordinates to the most granular village/town/city name
   /// with parallel OSM + native lookup so offline/slow networks never stall:
-  /// 1) Runs OSM Village Reverse Geocoding (2.5s cap) and native device
+  /// 1) Fires OSM Village Reverse Geocoding (2.5s cap) and native device
   ///    `placemarkFromCoordinates` (2.5s cap) in parallel.
-  /// 2) Prefers OSM village-level result (`village`/`hamlet`/`town`) when
-  ///    available; otherwise uses the already-resolved native placemark.
+  /// 2) Waits at most 3s total; prefers OSM village-level result
+  ///    (`village`/`hamlet`/`town`) when available, otherwise falls back
+  ///    immediately to the already-resolved native placemark.
   Future<({String? city, String? country, String? countryCode})>
   _reverseGeocodeVillageFirst(double latitude, double longitude) async {
     final osmFuture = ref
         .read(worldwidePlaceSearchServiceProvider)
         .reverseGeocodeVillage(latitude: latitude, longitude: longitude)
+        .timeout(const Duration(seconds: 3))
         .catchError((_) => null);
 
     final nativeFuture = placemarkFromCoordinates(latitude, longitude)
         .timeout(const Duration(milliseconds: 2500))
         .catchError((_) => <Placemark>[]);
 
-    final osmPlace = await osmFuture;
+    final results = await Future.wait([osmFuture, nativeFuture]);
+    final osmPlace = results[0] as WorldwidePlace?;
     if (osmPlace != null) {
       debugPrint(
         '[UserLocation] ✓ Village-first OSM reverse: ${osmPlace.name}, ${osmPlace.country} (${osmPlace.countryCode})',
@@ -130,7 +144,7 @@ class UserLocationNotifier extends Notifier<UserLocation?> {
       );
     }
 
-    final placemarks = await nativeFuture;
+    final placemarks = results[1] as List<Placemark>;
     if (placemarks.isNotEmpty) {
       final pm = placemarks.first;
       return (
@@ -143,48 +157,79 @@ class UserLocationNotifier extends Notifier<UserLocation?> {
     return (city: null, country: null, countryCode: null);
   }
 
+  Future<LocationUpdateResult> updateUserLocationWithStatus() async {
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.denied) {
+        return LocationUpdateResult.permissionDenied;
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        await Geolocator.openAppSettings();
+        return LocationUpdateResult.permissionDeniedForever;
+      }
+
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        return LocationUpdateResult.serviceDisabled;
+      }
+
+      final position = await _acquireFastPosition();
+      if (position == null) return LocationUpdateResult.failed;
+
+      // Phase 1 (Instant): publish coordinates immediately so prayer times
+      // update on screen in <0.1s without waiting for network reverse geocode.
+      final initialLocation = UserLocation(
+        position.latitude,
+        position.longitude,
+        city: state?.city,
+        country: state?.country,
+        countryCode: state?.countryCode,
+        source: UserLocationSource.automatic,
+      );
+      state = initialLocation;
+      await _sharedPreferences.setUserLocation(initialLocation);
+
+      // Phase 2 (Parallel village-first name lookup): update card & defaults
+      // as soon as the village/town name resolves.
+      final resolved = await _reverseGeocodeVillageFirst(
+        position.latitude,
+        position.longitude,
+      );
+      if (resolved.city != null || resolved.country != null) {
+        final fullLocation = UserLocation(
+          position.latitude,
+          position.longitude,
+          city: resolved.city,
+          country: resolved.country,
+          countryCode: resolved.countryCode,
+          source: UserLocationSource.automatic,
+        );
+        state = fullLocation;
+        await _sharedPreferences.setUserLocation(fullLocation);
+        if (ref.mounted) {
+          ref
+              .read(prayerTimesSettingsNotifierProvider.notifier)
+              .syncCountryDefaultsIfNeeded(
+                country: fullLocation.country,
+                countryCode: fullLocation.countryCode,
+              );
+        }
+      }
+      return LocationUpdateResult.success;
+    } catch (e) {
+      debugPrint('[UserLocation] Auto update failed: $e');
+      return LocationUpdateResult.failed;
+    }
+  }
+
   Future<bool> updateUserLocation() async {
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
-
-    if (permission == LocationPermission.denied) {
-      return false;
-    }
-
-    if (permission == LocationPermission.deniedForever) {
-      await Geolocator.openAppSettings();
-      return false;
-    }
-
-    final position = await _acquireFastPosition();
-    if (position == null) return false;
-
-    final resolved = await _reverseGeocodeVillageFirst(
-      position.latitude,
-      position.longitude,
-    );
-
-    final location = UserLocation(
-      position.latitude,
-      position.longitude,
-      city: resolved.city,
-      country: resolved.country,
-      countryCode: resolved.countryCode,
-      source: UserLocationSource.automatic,
-    );
-    state = location;
-    await _sharedPreferences.setUserLocation(location);
-    if (ref.mounted) {
-      ref
-          .read(prayerTimesSettingsNotifierProvider.notifier)
-          .syncCountryDefaultsIfNeeded(
-            country: location.country,
-            countryCode: location.countryCode,
-          );
-    }
-    return true;
+    return (await updateUserLocationWithStatus()) ==
+        LocationUpdateResult.success;
   }
 
   /// Resolves the most granular human-readable village/town/city name from a

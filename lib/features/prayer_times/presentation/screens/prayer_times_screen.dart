@@ -5,6 +5,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:muslim_hub/core/navigation/analytics_screen_names.dart';
 import 'package:muslim_hub/core/navigation/app_routes.dart';
+import 'package:muslim_hub/core/providers/current_day_provider.dart';
 import 'package:muslim_hub/core/theme/hub_physics.dart';
 import 'package:muslim_hub/core/theme/hub_spacing.dart';
 import 'package:muslim_hub/data/models/user_location.dart';
@@ -27,8 +28,12 @@ class PrayerTimesScreen extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = SettingsPalette.of(context);
     final location = ref.watch(userLocationNotifierProvider);
-    final today = DateTime.now();
+    final today = ref.watch(currentDayProvider);
     final selectedDate = useState(today);
+    useEffect(() {
+      selectedDate.value = today;
+      return null;
+    }, [today]);
     final scrollController = useScrollController();
     final playerVisible = ref.watch(
       quranAudioControllerProvider.select((state) => state.isVisible),

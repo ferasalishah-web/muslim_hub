@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:muslim_hub/core/components/hub_toast.dart';
 import 'package:muslim_hub/core/design_system/hub_design_system.dart';
 import 'package:muslim_hub/core/navigation/analytics_screen_names.dart';
 import 'package:muslim_hub/core/providers/app_settings_notifier.dart';
@@ -96,15 +98,27 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
 
     setState(() => _updatingLocation = true);
+    LocationUpdateResult result = LocationUpdateResult.failed;
     try {
-      await ref
+      result = await ref
           .read(userLocationNotifierProvider.notifier)
-          .autoRequestLocationIfNeeded();
+          .updateUserLocationWithStatus();
     } catch (_) {
-      // Non-blocking fallback
+      result = LocationUpdateResult.failed;
     }
     if (!mounted) return;
     setState(() => _updatingLocation = false);
+    if (result == LocationUpdateResult.serviceDisabled) {
+      final isUrdu = Localizations.localeOf(context).languageCode == 'ur';
+      showHubToast(
+        context,
+        isUrdu
+            ? 'درست اوقات کے لیے لوکیشن (GPS) آن کریں'
+            : 'Please turn on Location (GPS) for exact village times.',
+      );
+      await Geolocator.openLocationSettings();
+      return;
+    }
     _next();
   }
 

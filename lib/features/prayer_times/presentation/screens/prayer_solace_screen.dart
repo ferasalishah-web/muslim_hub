@@ -207,7 +207,7 @@ class _PrayerSolaceScreenState extends ConsumerState<PrayerSolaceScreen>
 
     final isActive = startTime != null &&
         endTime != null &&
-        now.isAfter(startTime) &&
+        !now.isBefore(startTime) &&
         now.isBefore(endTime);
     final isUpcoming = startTime != null && now.isBefore(startTime);
 

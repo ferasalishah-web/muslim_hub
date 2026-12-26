@@ -7,6 +7,10 @@ class PrayerSnapshot {
   final DateTime previousPrayerTime;
   final Prayer nextPrayer;
   final DateTime nextPrayerTime;
+  final Prayer? _activeStripPrayer;
+  /// Active slot in the 6-item Home timeline strip, including [Prayer.sunrise]
+  /// between sunrise and Dhuhr so the highlighted card never stays stuck on Fajr.
+  Prayer get activeStripPrayer => _activeStripPrayer ?? previousPrayer;
   final double progress;
   final DateTime tahajjudStart;
   final PrayerTimes today;
@@ -16,10 +20,11 @@ class PrayerSnapshot {
     required this.previousPrayerTime,
     required this.nextPrayer,
     required this.nextPrayerTime,
+    Prayer? activeStripPrayer,
     required this.progress,
     required this.tahajjudStart,
     required this.today,
-  });
+  }) : _activeStripPrayer = activeStripPrayer;
 
   static PrayerSnapshot? fromPrayerTimes({
     required DateTime now,
@@ -27,7 +32,7 @@ class PrayerSnapshot {
     required PrayerTimes today,
     required PrayerTimes? tomorrow,
   }) {
-    final prayers = <(Prayer, DateTime)>[
+    final fardPrayers = <(Prayer, DateTime)>[
       (Prayer.fajr, today.fajr),
       (Prayer.dhuhr, today.dhuhr),
       (Prayer.asr, today.asr),
@@ -35,10 +40,13 @@ class PrayerSnapshot {
       (Prayer.isha, today.isha),
     ];
 
-    var previous = (Prayer.isha, yesterday?.isha ?? today.fajr.subtract(const Duration(hours: 8)));
-    var next = prayers.first;
+    var previous = (
+      Prayer.isha,
+      yesterday?.isha ?? today.fajr.subtract(const Duration(hours: 8)),
+    );
+    var next = fardPrayers.first;
 
-    for (final prayer in prayers) {
+    for (final prayer in fardPrayers) {
       if (!prayer.$2.isAfter(now)) {
         previous = prayer;
       } else {
@@ -49,7 +57,29 @@ class PrayerSnapshot {
 
     if (!now.isBefore(today.isha)) {
       previous = (Prayer.isha, today.isha);
-      next = (Prayer.fajr, tomorrow?.fajr ?? today.fajr.add(const Duration(days: 1)));
+      next = (
+        Prayer.fajr,
+        tomorrow?.fajr ?? today.fajr.add(const Duration(days: 1)),
+      );
+    }
+
+    // Track all 6 timeline slots including Sunrise so the Home strip advances
+    // immediately: Isha -> Fajr -> Sunrise -> Dhuhr -> Asr -> Maghrib -> Isha.
+    final stripSlots = <(Prayer, DateTime)>[
+      (Prayer.fajr, today.fajr),
+      (Prayer.sunrise, today.sunrise),
+      (Prayer.dhuhr, today.dhuhr),
+      (Prayer.asr, today.asr),
+      (Prayer.maghrib, today.maghrib),
+      (Prayer.isha, today.isha),
+    ];
+    var activeStripPrayer = Prayer.isha;
+    for (final slot in stripSlots) {
+      if (!slot.$2.isAfter(now)) {
+        activeStripPrayer = slot.$1;
+      } else {
+        break;
+      }
     }
 
     final interval = next.$2.difference(previous.$2).inMilliseconds;
@@ -69,6 +99,7 @@ class PrayerSnapshot {
       previousPrayerTime: previous.$2,
       nextPrayer: next.$1,
       nextPrayerTime: next.$2,
+      activeStripPrayer: activeStripPrayer,
       progress: progress,
       tahajjudStart: tahajjudStart,
     );

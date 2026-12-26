@@ -23,8 +23,9 @@ final homeLiveTimeProvider = StreamProvider.autoDispose<DateTime>((ref) {
   return controller.stream;
 });
 
-/// Prayer snapshot provider that reacts to location and minute/date boundaries
-/// without triggering 1-Hz astronomical recalculations.
+/// Prayer snapshot provider that derives `yesterday`, `today`, and `tomorrow`
+/// strictly from the live clock's calendar date (never stale after overnight
+/// sleep or app suspension) and recalculates at minute/date boundaries.
 final homePrayerSnapshotProvider = Provider.autoDispose<PrayerSnapshot?>((ref) {
   final location = ref.watch(userLocationNotifierProvider);
   if (location == null) return null;
@@ -36,7 +37,7 @@ final homePrayerSnapshotProvider = Provider.autoDispose<PrayerSnapshot?>((ref) {
     }),
   );
   final todayDate = DateTime(minuteNow.year, minuteNow.month, minuteNow.day);
-  final today = ref.watch(prayerTimesProvider(location));
+  final today = ref.watch(prayerTimesForDateProvider((location, todayDate)));
   final yesterday = ref.watch(
     prayerTimesForDateProvider((
       location,
@@ -50,8 +51,11 @@ final homePrayerSnapshotProvider = Provider.autoDispose<PrayerSnapshot?>((ref) {
     )),
   );
 
+  // Use the exact current timestamp so boundary transitions are never delayed
+  // past :00 seconds.
+  final exactNow = ref.read(homeLiveTimeProvider).value ?? DateTime.now();
   return PrayerSnapshot.fromPrayerTimes(
-    now: minuteNow,
+    now: exactNow,
     yesterday: yesterday,
     today: today,
     tomorrow: tomorrow,
