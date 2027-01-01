@@ -17,6 +17,7 @@ import 'package:muslim_hub/features/onboarding/presentation/widgets/onboarding_a
 import 'package:muslim_hub/features/onboarding/presentation/widgets/onboarding_bottom_bar.dart';
 import 'package:muslim_hub/features/onboarding/presentation/widgets/onboarding_focus_goals_step.dart';
 import 'package:muslim_hub/features/onboarding/presentation/widgets/onboarding_horizon_location_step.dart';
+import 'package:muslim_hub/features/onboarding/presentation/widgets/onboarding_living_sky.dart';
 import 'package:muslim_hub/features/prayer_times/application/prayer_notification_manager.dart';
 import 'package:muslim_hub/features/prayer_times/application/user_location_notifier.dart';
 import 'package:muslim_hub/features/settings/presentation/widgets/settings_palette.dart';
@@ -174,23 +175,20 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       },
       child: Scaffold(
         backgroundColor: canvasBg,
-        body: Container(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: const Alignment(0, -0.82),
-              radius: 1.05,
-              colors: [
-                HubColors.goldAccent.withValues(alpha: isDark ? 0.08 : 0.06),
-                canvasBg,
-              ],
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: OnboardingLivingSky(
+                stepIndex: _step.index,
+                isDark: isDark,
+              ),
             ),
-          ),
-          child: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 620),
-                child: Column(
-                  children: [
+            SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 620),
+                  child: Column(
+                    children: [
                     // 1. Minimal Top Bar: Back Button + 4 Illuminated Gold Step Pills
                     Padding(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
@@ -298,11 +296,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       onContinue: _handleContinue,
                       onSkip: _finish,
                     ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );

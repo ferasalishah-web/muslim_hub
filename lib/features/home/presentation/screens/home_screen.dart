@@ -9,6 +9,7 @@ import 'package:muslim_hub/core/utils/test_environment.dart';
 import 'package:muslim_hub/data/models/hijri_correction.dart';
 import 'package:muslim_hub/features/home/presentation/widgets/home_battery_banner.dart';
 import 'package:muslim_hub/features/home/presentation/widgets/home_continue_strip.dart';
+import 'package:muslim_hub/features/home/presentation/widgets/home_daily_soul_cards.dart';
 import 'package:muslim_hub/features/home/presentation/widgets/home_essentials_dock.dart';
 import 'package:muslim_hub/features/home/presentation/widgets/home_event_dialog.dart';
 import 'package:muslim_hub/features/home/presentation/widgets/home_more_timings_card.dart';
@@ -128,6 +129,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                 // 4. Sacred Timings (Tahajjud · Suhoor · Iftar · Prohibited Times)
                 const HomeMoreTimingsCard(),
+                const SizedBox(height: HubSpacing.sectionGap),
+
+                // 5. Daily Soul (Name of the Day · Ayah of the Day)
+                const HomeDailySoulSection(),
               ],
             ),
           ),

@@ -18,18 +18,21 @@ import 'package:muslim_hub/data/models/user_location.dart';
 import 'package:muslim_hub/data/providers/shared_prefs_provider.dart';
 import 'package:muslim_hub/features/prayer_times/application/user_location_notifier.dart';
 import 'package:muslim_hub/features/qibla/domain/qibla_math.dart';
+import 'package:muslim_hub/features/qibla/presentation/widgets/qibla_horizon_panorama.dart';
 import 'package:muslim_hub/features/qibla/presentation/widgets/qibla_metrics_grid.dart';
 import 'package:muslim_hub/features/settings/presentation/widgets/settings_palette.dart';
 import 'package:muslim_hub/l10n/app_localization_ext.dart';
 
 enum QiblaCompassTemplate {
   astrolabe,
+  horizon,
   kiswahGold,
   madinahEmerald,
   minimalist;
 
   String label({required bool isUrdu}) => switch (this) {
     astrolabe => isUrdu ? 'اصطرلاب' : 'Astrolabe',
+    horizon => isUrdu ? 'افقِ کعبہ' : 'Horizon',
     kiswahGold => isUrdu ? 'کسوہ' : 'Kiswah',
     madinahEmerald => isUrdu ? 'مدینہ' : 'Madinah',
     minimalist => isUrdu ? 'سادہ' : 'Minimal',
@@ -37,6 +40,7 @@ enum QiblaCompassTemplate {
 
   Color swatchColor(bool isDark) => switch (this) {
     astrolabe => HubColors.goldAccent,
+    horizon => const Color(0xFFD9B45A),
     kiswahGold => const Color(0xFF1A1610),
     madinahEmerald => const Color(0xFF0A4D3C),
     minimalist => isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155),
@@ -468,19 +472,31 @@ class _LiveQiblaCompassState extends ConsumerState<_LiveQiblaCompass> {
 
               const SizedBox(height: 10),
 
-              // Bespoke Compass Dial Canvas (4 Curated Templates)
+              // Bespoke Compass Dial Canvas or Live Kaaba Horizon Panorama
               RepaintBoundary(
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 260),
+                  duration: const Duration(milliseconds: 280),
                   switchInCurve: Curves.easeOutCubic,
-                  child: QiblaCompassDial(
-                    key: ValueKey<QiblaCompassTemplate>(template),
-                    size: diameter,
-                    heading: _heading,
-                    qiblahAngle: _qiblahAngle,
-                    palette: palette,
-                    template: template,
-                  ),
+                  child: template == QiblaCompassTemplate.horizon
+                      ? QiblaHorizonPanorama(
+                          key: const ValueKey<QiblaCompassTemplate>(
+                            QiblaCompassTemplate.horizon,
+                          ),
+                          height: (diameter - 52).clamp(168.0, 212.0),
+                          heading: _heading,
+                          qiblahAngle: _qiblahAngle,
+                          palette: palette,
+                          isDark: isDark,
+                          isUrdu: isUrdu,
+                        )
+                      : QiblaCompassDial(
+                          key: ValueKey<QiblaCompassTemplate>(template),
+                          size: diameter,
+                          heading: _heading,
+                          qiblahAngle: _qiblahAngle,
+                          palette: palette,
+                          template: template,
+                        ),
                 ),
               ),
 
@@ -671,7 +687,8 @@ class QiblaCompassDial extends StatelessWidget {
       QiblaCompassTemplate.madinahEmerald => const Color(0xFF6EE7B7),
       QiblaCompassTemplate.minimalist =>
         isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-      QiblaCompassTemplate.astrolabe =>
+      QiblaCompassTemplate.astrolabe ||
+      QiblaCompassTemplate.horizon =>
         isDark ? HubColors.goldSoft : HubColors.goldAccent,
     };
 
@@ -680,7 +697,8 @@ class QiblaCompassDial extends StatelessWidget {
       QiblaCompassTemplate.madinahEmerald => const Color(0xFF34D399),
       QiblaCompassTemplate.minimalist =>
         isDark ? Colors.white : const Color(0xFF0F172A),
-      QiblaCompassTemplate.astrolabe =>
+      QiblaCompassTemplate.astrolabe ||
+      QiblaCompassTemplate.horizon =>
         isDark ? Colors.white : HubColors.sagePrimary,
     };
 
@@ -691,7 +709,8 @@ class QiblaCompassDial extends StatelessWidget {
       QiblaCompassTemplate.kiswahGold => const Color(0xFFF5C84C),
       QiblaCompassTemplate.madinahEmerald => const Color(0xFF6EE7B7),
       QiblaCompassTemplate.minimalist => HubColors.sagePrimary,
-      QiblaCompassTemplate.astrolabe => HubColors.goldAccent,
+      QiblaCompassTemplate.astrolabe ||
+      QiblaCompassTemplate.horizon => HubColors.goldAccent,
     };
 
     final beaconBg = switch (template) {
@@ -699,7 +718,8 @@ class QiblaCompassDial extends StatelessWidget {
       QiblaCompassTemplate.madinahEmerald => const Color(0xFF0B3B2E),
       QiblaCompassTemplate.minimalist =>
         isDark ? const Color(0xFF1E293B) : const Color(0xFF0F172A),
-      QiblaCompassTemplate.astrolabe =>
+      QiblaCompassTemplate.astrolabe ||
+      QiblaCompassTemplate.horizon =>
         alignment.isAligned
             ? HubColors.sagePrimary
             : (isDark ? const Color(0xFF1E3830) : const Color(0xFF0F5A47)),
@@ -921,6 +941,7 @@ class _AstrolabeCompassPainter extends CustomPainter {
             ? const Color(0xFF12151B)
             : const Color(0xFFFFFFFF);
       case QiblaCompassTemplate.astrolabe:
+      case QiblaCompassTemplate.horizon:
         dialBgPaint.color = isDark
             ? const Color(0xFF0F1B17).withValues(alpha: 0.9)
             : const Color(0xFFF9FCFA);

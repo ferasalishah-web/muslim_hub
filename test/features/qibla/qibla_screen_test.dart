@@ -12,6 +12,7 @@ import 'package:muslim_hub/data/providers/shared_prefs_provider.dart';
 import 'package:muslim_hub/l10n/app_localizations.dart';
 import 'package:muslim_hub/features/settings/presentation/widgets/settings_palette.dart';
 import 'package:muslim_hub/features/qibla/presentation/widgets/qibla_compass.dart';
+import 'package:muslim_hub/features/qibla/presentation/widgets/qibla_horizon_panorama.dart';
 import 'package:muslim_hub/features/qibla/presentation/screens/qibla_screen.dart';
 import 'package:muslim_hub/features/qibla/presentation/widgets/qibla_calibration_sheet.dart';
 import 'package:muslim_hub/features/qibla/presentation/widgets/qibla_metrics_grid.dart';
@@ -241,5 +242,47 @@ void main() {
 
     const stack = FadeIndexedStack(index: 0, children: [child]);
     expect(stack.index, 0);
+  });
+
+  testWidgets('QiblaHorizonPanorama renders aligned, left & right states cleanly', (
+    tester,
+  ) async {
+    Future<void> pumpPanorama({
+      required double qiblahAngle,
+      required bool isDark,
+      required bool isUrdu,
+    }) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: isDark ? ThemeData.dark() : ThemeData.light(),
+          home: Scaffold(
+            body: QiblaHorizonPanorama(
+              height: 190,
+              heading: 255,
+              qiblahAngle: qiblahAngle,
+              palette: isDark ? SettingsPalette.dark : SettingsPalette.light,
+              isDark: isDark,
+              isUrdu: isUrdu,
+            ),
+          ),
+        ),
+      );
+    }
+
+    await pumpPanorama(qiblahAngle: 0, isDark: true, isUrdu: false);
+    expect(find.text('0°'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await pumpPanorama(qiblahAngle: 0, isDark: true, isUrdu: true);
+    expect(find.text('قبلہ رخ'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await pumpPanorama(qiblahAngle: 45, isDark: false, isUrdu: false);
+    expect(find.text('← 45°'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await pumpPanorama(qiblahAngle: 315, isDark: true, isUrdu: false);
+    expect(find.text('45° →'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
